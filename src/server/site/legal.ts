@@ -2,7 +2,7 @@ import type { Legal } from "@/lib/site-config";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-export type LegalInput = { siteName: string; legal: Legal; ads: boolean; analytics: boolean; googleCmp: boolean };
+export type LegalInput = { siteName: string; legal: Legal; ads: boolean; analytics: boolean; googleCmp: boolean; /** false: se contacta por correo, sin formulario ni servidor propio. */ contactForm?: boolean };
 type Doc = { title: string; slug: string; html: string };
 export type LegalDocs = { PRIVACY: Doc; COOKIES: Doc; LEGAL: Doc };
 
@@ -33,7 +33,7 @@ function es(name: string, o: O, mail: string, i: LegalInput): LegalDocs {
     PRIVACY: {
       title: "Política de privacidad", slug: "politica-de-privacidad",
       html: `<h2>Responsable</h2><p>${o.owner} (${o.tax}), con domicilio en ${o.addr}. Contacto: ${mail}.</p>
-<h2>Qué datos tratamos y para qué</h2><ul><li><strong>Formulario de contacto:</strong> nombre, correo y mensaje, para responder a tu consulta. Base jurídica: tu consentimiento.</li><li><strong>Seguridad:</strong> dirección IP de forma transitoria, para prevenir abusos. Base jurídica: interés legítimo.</li>${i.analytics ? "<li><strong>Medición:</strong> datos de uso mediante Google Analytics. Base jurídica: tu consentimiento.</li>" : ""}${i.ads ? "<li><strong>Publicidad:</strong> identificadores y datos de navegación usados por Google y sus socios para mostrar y medir anuncios. Base jurídica: tu consentimiento.</li>" : ""}</ul>
+<h2>Qué datos tratamos y para qué</h2><ul><li><strong>${i.contactForm === false ? "Correo electrónico:</strong> tu dirección y lo que nos cuentes si nos escribes" : "Formulario de contacto:</strong> nombre, correo y mensaje"}, para responder a tu consulta. Base jurídica: tu consentimiento.</li><li><strong>Seguridad:</strong> dirección IP de forma transitoria, para prevenir abusos. Base jurídica: interés legítimo.</li>${i.analytics ? "<li><strong>Medición:</strong> datos de uso mediante Google Analytics. Base jurídica: tu consentimiento.</li>" : ""}${i.ads ? "<li><strong>Publicidad:</strong> identificadores y datos de navegación usados por Google y sus socios para mostrar y medir anuncios. Base jurídica: tu consentimiento.</li>" : ""}</ul>
 <h2>Destinatarios</h2><p>Los proveedores de alojamiento actúan como encargados del tratamiento.${i.ads || i.analytics ? ` Google Ireland Limited recibe datos si aceptas las cookies correspondientes. Puedes consultar <a href="https://policies.google.com/technologies/partner-sites">cómo utiliza Google los datos de los sitios que usan sus servicios</a>.` : ""} Algunos proveedores pueden tratar datos fuera del Espacio Económico Europeo con las garantías previstas en el RGPD.</p>
 <h2>Conservación</h2><p>Los mensajes se conservan el tiempo necesario para atenderlos y, después, durante los plazos legales de responsabilidad.</p>
 <h2>Tus derechos</h2><p>Puedes pedir el acceso, la rectificación, la supresión, la limitación, la portabilidad o la oposición al tratamiento, y retirar tu consentimiento en cualquier momento, escribiendo a ${mail}. También puedes reclamar ante la <a href="https://www.aepd.es">Agencia Española de Protección de Datos</a>.</p>`,
@@ -60,7 +60,7 @@ function en(name: string, o: O, mail: string, i: LegalInput): LegalDocs {
     PRIVACY: {
       title: "Privacy policy", slug: "privacy-policy",
       html: `<h2>Data controller</h2><p>${o.owner} (${o.tax}), ${o.addr}. Contact: ${mail}.</p>
-<h2>What we process and why</h2><ul><li><strong>Contact form:</strong> name, email and message, to answer your enquiry. Legal basis: consent.</li><li><strong>Security:</strong> IP address, transiently, to prevent abuse. Legal basis: legitimate interest.</li>${i.analytics ? "<li><strong>Measurement:</strong> usage data through Google Analytics. Legal basis: consent.</li>" : ""}${i.ads ? "<li><strong>Advertising:</strong> identifiers and browsing data used by Google and its partners to show and measure ads. Legal basis: consent.</li>" : ""}</ul>
+<h2>What we process and why</h2><ul><li><strong>${i.contactForm === false ? "Email:</strong> your address and whatever you tell us if you write" : "Contact form:</strong> name, email and message"}, to answer your enquiry. Legal basis: consent.</li><li><strong>Security:</strong> IP address, transiently, to prevent abuse. Legal basis: legitimate interest.</li>${i.analytics ? "<li><strong>Measurement:</strong> usage data through Google Analytics. Legal basis: consent.</li>" : ""}${i.ads ? "<li><strong>Advertising:</strong> identifiers and browsing data used by Google and its partners to show and measure ads. Legal basis: consent.</li>" : ""}</ul>
 <h2>Recipients</h2><p>Hosting providers act as data processors.${i.ads || i.analytics ? ` Google receives data if you accept the corresponding cookies. See <a href="https://policies.google.com/technologies/partner-sites">how Google uses data from sites that use its services</a>.` : ""}</p>
 <h2>Retention</h2><p>Messages are kept for as long as needed to handle them and then for the applicable limitation periods.</p>
 <h2>Your rights</h2><p>You may request access, rectification, erasure, restriction, portability or object to processing, and withdraw consent at any time, by writing to ${mail}. You may also complain to your data protection authority.</p>`,

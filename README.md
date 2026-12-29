@@ -7,6 +7,10 @@ Dos cosas que conviene saber desde el principio:
 - **No garantiza la aprobación de AdSense ni el cumplimiento legal.** Comprueba lo que se puede comprobar. La decisión es de Google y los textos legales debe revisarlos una persona.
 - **No inventa datos.** Sin credenciales, el panel muestra «Sin datos» o «Pendiente». Las estimaciones de la IA se marcan como estimaciones.
 
+## Webs estáticas, sin servidor ni claves
+
+Para escribir webs directamente con Claude y publicarlas en un alojamiento gratuito no hace falta nada de lo que sigue. Consulta [docs/webs-estaticas.md](docs/webs-estaticas.md).
+
 ## Arrancar en local
 
 Necesitas Node 22.18 o posterior y PostgreSQL 15 o posterior.

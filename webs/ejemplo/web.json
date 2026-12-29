@@ -1,0 +1,10 @@
+{
+  "nombre": "Web de ejemplo",
+  "lema": "Una muestra para comprobar que todo funciona",
+  "descripcion": "Web de muestra para comprobar el generador: portada, artículo, calculadora, contacto y textos legales. No está pensada para publicarse.",
+  "direccion": "https://web-de-ejemplo.pages.dev",
+  "tema": { "primary": "#0f5e59", "accent": "#d9822b", "surface": "#eef4f3", "headingFont": "source-serif-4", "bodyFont": "inter", "radius": 8 },
+  "marca": { "logoShape": "arco" },
+  "categorias": [{ "nombre": "Calculadoras", "slug": "calculadoras", "descripcion": "Herramientas que hacen la cuenta en tu navegador." }],
+  "titular": {}
+}

@@ -10,6 +10,7 @@
     "dev": "next dev",
     "build": "prisma generate && next build",
     "start": "next start",
+    "web": "tsx src/estatico/cli.ts",
     "worker": "tsx --conditions=react-server src/worker.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",

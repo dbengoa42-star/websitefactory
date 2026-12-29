@@ -26,5 +26,7 @@ export type RenderOptions = {
   preview?: boolean;
   /** Origen del panel, que recibe el formulario de contacto */
   apiOrigin: string;
+  /** Webs sin servidor: el contacto es un correo en lugar del formulario. */
+  contactEmail?: string;
 };
 export type RenderedFile = { path: string; contentType: string; body: string; status?: number; location?: string };

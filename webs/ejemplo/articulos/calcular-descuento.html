@@ -1,0 +1,21 @@
+<!--{
+  "titulo": "Cómo calcular un descuento",
+  "entradilla": "Escribe el precio y el porcentaje, y mira cuánto pagas. Debajo tienes la cuenta explicada para hacerla sin calculadora.",
+  "metaTitulo": "Calcular un descuento: calculadora y fórmula",
+  "metaDescripcion": "Calcula el precio final con un descuento y aprende la cuenta: cómo se aplican dos descuentos seguidos y cómo saber el precio original.",
+  "clave": "calcular descuento",
+  "categoria": "calculadoras",
+  "publicado": "2026-12-29",
+  "fuentes": [{ "title": "Porcentaje (Wikipedia)", "url": "https://es.wikipedia.org/wiki/Porcentaje" }]
+}-->
+<p>Para calcular un descuento, multiplica el precio por el porcentaje, divide entre cien y resta el resultado al precio.</p>
+<form class="fm" id="descuento"><label>Precio en euros<input name="precio" type="number" min="0" step="0.01" value="80" inputmode="decimal"></label><label>Descuento en %<input name="pct" type="number" min="0" max="100" step="0.1" value="25" inputmode="decimal"></label></form>
+<p id="resultado" role="status"></p>
+<script src="/descuento.js" defer></script>
+<h2>La cuenta, paso a paso</h2>
+<p>Con un precio de 80 euros y un descuento del 25 %, el ahorro es 80 × 25 ÷ 100 = 20 euros. El precio final es 80 − 20 = 60 euros. También puedes multiplicar directamente por la parte que pagas: 80 × 0,75 = 60.</p>
+<h2>Dos descuentos seguidos no se suman</h2>
+<p>El segundo descuento se aplica sobre el precio ya rebajado. Un 20 % y después un 10 % sobre 100 euros dan 72 euros, es decir, un descuento total del 28 % y no del 30 %.</p>
+<table><thead><tr><th>Precio</th><th>10 %</th><th>25 %</th><th>50 %</th></tr></thead><tbody><tr><td>20 €</td><td>18 €</td><td>15 €</td><td>10 €</td></tr><tr><td>80 €</td><td>72 €</td><td>60 €</td><td>40 €</td></tr></tbody></table>
+<h2>Cómo saber el precio original</h2>
+<p>Divide lo que has pagado entre la parte que representa. Si pagaste 60 euros con un 25 % de descuento, el precio original era 60 ÷ 0,75 = 80 euros.</p>

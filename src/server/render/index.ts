@@ -207,7 +207,7 @@ ${rel.length ? `<div class="w"><section aria-labelledby="rel"><div class="st"><h
     const { s, ui, o } = this;
     const path = `/${p.slug}`;
     const privacy = s.pages.find((x) => x.type === "PRIVACY");
-    const form = p.type !== "CONTACT" ? "" : `<form class="fm" id="fm" method="post" action="${esc(o.apiOrigin)}/api/public/contact/${esc(s.id)}">
+    const form = p.type !== "CONTACT" ? "" : o.contactEmail !== undefined ? `<p><a href="mailto:${esc(o.contactEmail)}">${esc(o.contactEmail)}</a></p>` : `<form class="fm" id="fm" method="post" action="${esc(o.apiOrigin)}/api/public/contact/${esc(s.id)}">
 <label>${esc(ui.name)}<input name="name" required maxlength="100" autocomplete="name"></label><label>${esc(ui.email)}<input type="email" name="email" required maxlength="200" autocomplete="email"></label>
 <label>${esc(ui.message)}<textarea name="message" rows="6" required minlength="10" maxlength="5000"></textarea></label><input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
 <label class="ck"><input type="checkbox" name="accept" value="1" required><span>${privacy ? `<a href="${this.u(`/${privacy.slug}`)}">${esc(ui.accept)}</a>` : esc(ui.accept)}</span></label><div><button class="bt">${esc(ui.send)}</button></div><p id="fo" role="status"></p></form>`;
