@@ -43,19 +43,35 @@ Los pasos de cada servicio están en [docs/integraciones.md](docs/integraciones.
 | Google (OAuth) | Search Console, Analytics y AdSense | Sin tráfico ni ingresos en el panel |
 | Vercel | Publicar cada web en su propio proyecto y conectar dominios | Las webs se sirven desde esta aplicación |
 | DataForSEO | Volumen, CPC y dificultad reales | Importa un CSV o se queda en «Pendiente» |
-| Wikimedia Commons | Imágenes con licencia libre | Funciona sin clave |
+| Wikimedia Commons | Fotos con licencia libre | Funciona sin clave |
+| Pexels | Más fotos gratuitas para uso comercial | Se busca solo en Wikimedia Commons |
+| Gemini | Generar fotografías con IA (de pago) | Se usan fotos libres o ilustraciones |
 
 Las claves que se introducen en el panel se cifran con AES-256-GCM en la base de datos. Nunca llegan al navegador.
 
 ## Cómo se trabaja
 
-1. **Investigación** (opcional): analiza un nicho y compara ideas antes de crear nada.
+1. **Investigación** (opcional): propone nichos a partir de tus intereses, o compara los tuyos, y los puntúa con los mismos cinco criterios. El que elijas se puede investigar a fondo antes de crear nada.
 2. **Crear web**: nombre, nicho, idioma, país, público, estilo y objetivo.
 3. **Proceso automático** de 12 pasos. Cada paso está pendiente, en proceso, completado, con error o a la espera de revisión. Se puede pausar, reanudar y reintentar.
 4. **Revisión**: el proceso se detiene hasta que apruebes los artículos y confirmes los textos legales.
 5. **Publicación**: cuando no queda nada pendiente, la web se publica sola. Cada publicación guarda una versión y se puede volver a una anterior.
 
 Los artículos programados se publican a su hora solo si están aprobados.
+
+### Cómo se puntúan los nichos
+
+La puntuación de 0 a 100 suma interés (30 %), facilidad (25 %), publicidad (20 %), recorrido (15 %) y seguridad (10 %). La IA valora cada criterio de 1 a 5 y explica en qué se basa: es una estimación. Con DataForSEO conectado, si hay datos de todos los nichos, el volumen y la dificultad sustituyen a la valoración de la IA y el CPC cuenta la mitad en publicidad. No es una previsión de ingresos.
+
+### Imágenes
+
+Cada artículo nuevo lleva portada y hasta dos fotos en el texto. En los ajustes de cada web se elige de dónde salen:
+
+- **Fotos reales de uso libre**, por defecto: Pexels si está conectado y, si no, Wikimedia Commons. La web muestra el autor y enlaza al original.
+- **Fotos generadas con IA**: usa Gemini. La web indica al pie que la imagen está hecha con IA. Cada foto cuesta unos 0,07 USD y cuenta en el tope mensual.
+- **Ilustraciones abstractas**, solo en la portada.
+
+Si no aparece ninguna foto adecuada, la portada es una ilustración y el artículo sigue adelante. Revisa las fotos junto con el texto: la búsqueda es automática y puede elegir una que no encaje.
 
 ## Desplegar en Vercel
 
@@ -134,7 +150,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Las pruebas no gastan créditos: un servidor local ocupa el lugar de la API de Claude, solo en `tests/`. Por eso comprueban el recorrido completo de la aplicación, pero no la calidad de los textos ni las respuestas reales de Claude, Google, Vercel o DataForSEO.
+Las pruebas no gastan créditos: unos dobles ocupan el lugar de Claude y de los servicios de fotos, solo en `tests/`. Por eso comprueban el recorrido completo de la aplicación, pero no la calidad de los textos ni las respuestas reales de Claude, Google, Vercel, DataForSEO, Wikimedia, Pexels o Gemini.
 
 ## Arquitectura
 
@@ -145,7 +161,7 @@ Next.js (App Router), React, TypeScript, Tailwind con componentes al estilo de s
 | `src/app` | Pantallas y rutas |
 | `src/actions` | Operaciones del panel, con permisos y validación |
 | `src/server/ai` | Proveedor de IA. Para añadir otro, implementa `AIProvider` en `provider.ts` |
-| `src/server/integrations` | Google, Vercel, DataForSEO, Commons |
+| `src/server/integrations` | Google, Vercel, DataForSEO, Commons, Pexels y Gemini |
 | `src/server/jobs` | Cola de tareas en PostgreSQL, con reintentos |
 | `src/server/render` | Convierte los datos de una web en archivos estáticos |
 | `src/server/site` | Artículos, proceso de creación, publicación, copias, SEO Score |

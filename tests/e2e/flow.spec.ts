@@ -8,6 +8,9 @@ test("de la cuenta nueva a la web publicada", async ({ page, context }) => {
   page.on("pageerror", (e) => errors.push(`${page.url()}: ${e.message}`));
   page.on("console", (m) => { if (m.type() === "error") errors.push(`${page.url()}: ${m.text()}`); });
 
+  // Las miniaturas del buscador las pide el navegador.
+  await context.route("https://images.pexels.com/**", (r) => r.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="600"><rect width="900" height="600" fill="#7c9a5e"/></svg>' }));
+
   await page.goto("/");
   await expect(page).toHaveURL(/register/);
   await shot(page, "00-registro");
@@ -25,7 +28,25 @@ test("de la cuenta nueva a la web publicada", async ({ page, context }) => {
   await expect(page.locator("body")).not.toContainText("sk-ant-clave");
   await shot(page, "02-integraciones");
 
-  await page.goto("/sites/new");
+  await page.getByLabel("Clave de Pexels").fill("clave-pexels-de-prueba-000");
+  await page.getByRole("button", { name: "Guardar" }).nth(3).click();
+  await expect(page.getByText("Conectado", { exact: true })).toHaveCount(2);
+  await page.getByLabel("Clave de Gemini").fill("clave-gemini-de-prueba-000");
+  await page.getByRole("button", { name: "Guardar" }).nth(4).click();
+  await expect(page.getByText("Conectado", { exact: true })).toHaveCount(3);
+  await shot(page, "02b-integraciones-fotos");
+
+  await page.goto("/research");
+  await shot(page, "02c-investigacion");
+  await page.getByLabel("Qué te interesa o de qué sabes").fill("plantas y viajes");
+  await page.getByRole("button", { name: "Buscar nichos" }).click();
+  await expect(page.getByRole("heading", { name: "Comparación" })).toBeVisible({ timeout: 40_000 });
+  const compare = page.url();
+  await expect(page.locator("tbody tr")).toHaveCount(2);
+  await shot(page, "02d-comparacion");
+  await page.locator("#n0").getByRole("link", { name: "Crear web" }).click();
+  await expect(page).toHaveURL(/sites\/new\?niche=/);
+  await expect(page.getByLabel("Nicho")).toHaveValue(/\S+/);
   await page.getByLabel("Nombre del proyecto").fill("Balcón Verde");
   await page.getByLabel("Nicho").fill("huertos en balcones pequeños");
   await page.getByText("Cálido y cercano").click();
@@ -53,7 +74,26 @@ test("de la cuenta nueva a la web publicada", async ({ page, context }) => {
       await expect(ed).toContainText("Texto añadido a mano.");
       await page.getByRole("button", { name: "HTML" }).click();
       await expect(page.getByLabel("Código HTML")).toHaveValue(/Texto añadido a mano/);
+      await expect(page.getByLabel("Código HTML")).toHaveValue(/<img[^>]+src="\/media\//);
       await page.getByRole("button", { name: "HTML" }).click();
+
+      // Portada: foto libre de Pexels.
+      await page.getByRole("button", { name: "Cambiar imagen" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Buscar" }).click();
+      await expect(page.getByRole("dialog").locator("li")).toHaveCount(4);
+      await shot(page, "05b-elegir-foto");
+      await page.getByRole("dialog").locator("li button").last().click();
+      await expect(page.getByText("Imagen actualizada")).toBeVisible();
+      // Dentro del texto: foto generada con IA.
+      await page.getByRole("button", { name: "Insertar imagen" }).click();
+      await page.getByRole("button", { name: "Generar con IA" }).click();
+      await page.getByLabel("Qué debe verse en la foto").fill("Albahaca en una maceta de barro");
+      await shot(page, "05c-generar-foto");
+      await page.getByRole("button", { name: "Generar foto" }).click();
+      await expect(page.getByLabel("Texto alternativo").last()).toHaveValue("Albahaca en una maceta de barro");
+      await page.getByRole("button", { name: "Insertar", exact: true }).click();
+      await page.getByRole("button", { name: "Guardar cambios" }).click();
+      await expect(page.getByRole("button", { name: "Guardado" })).toBeVisible();
     }
     await page.getByRole("button", { name: "Aprobar" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Aprobar" }).click();
@@ -109,7 +149,7 @@ test("de la cuenta nueva a la web publicada", async ({ page, context }) => {
   await shot(pub, "23-web-contacto-movil");
   await pub.close();
 
-  const routes = { "09-panel": "/", "10-webs": "/sites", "11-tareas": "/tasks", "12-investigacion": "/research", "13-ajustes": "/settings" };
+  const routes = { "09-panel": "/", "10-webs": "/sites", "11-tareas": "/tasks", "12-investigacion": "/research", "13-ajustes": "/settings", "13b-comparacion": compare };
   const tabs = ["articles", "calendar", "keywords", "design", "pages", "seo", "adsense", "compliance", "publish", "messages", "settings"];
   const all = [...Object.entries(routes), ...tabs.map((t) => [`14-${t}`, `${site}/${t}`] as const)];
   for (const theme of ["light", "dark"] as const) {

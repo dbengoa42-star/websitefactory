@@ -1,5 +1,5 @@
 import "server-only";
-import { AI_MODELS, formatMoneyUsd } from "./pricing";
+import { AI_MODELS, formatMoneyUsd, IMAGE_MODEL, IMAGE_PRICE } from "./pricing";
 import { db } from "../db";
 import { PermanentError } from "../errors";
 import type { CallMeta } from "./provider";
@@ -8,7 +8,7 @@ export type Tokens = { input: number; output: number; cacheRead: number; cacheWr
 
 export function costUsd(model: string, t: Tokens) {
   // Un modelo desconocido se cobra al precio más alto conocido: mejor pasarse que quedarse corto.
-  const p = AI_MODELS[model] ?? AI_MODELS["claude-opus-5-6"]!;
+  const p = model === IMAGE_MODEL ? IMAGE_PRICE : AI_MODELS[model] ?? AI_MODELS["claude-opus-5-6"]!;
   return (t.input * p.input + t.output * p.output + t.cacheRead * p.cacheRead + t.cacheWrite * p.input * 1.25) / 1e6 + t.webSearches * 0.01;
 }
 

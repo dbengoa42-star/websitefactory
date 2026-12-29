@@ -9,7 +9,7 @@ export async function loadSiteData(siteId: string, opts: { includeDrafts?: boole
   const s = await db.site.findUniqueOrThrow({
     where: { id: siteId },
     include: {
-      categories: { orderBy: { position: "asc" } }, pages: true, adSlots: true, redirects: true, assets: { select: { id: true, variants: true, alt: true, attribution: true, license: true, sourceUrl: true } },
+      categories: { orderBy: { position: "asc" } }, pages: true, adSlots: true, redirects: true, assets: { select: { id: true, variants: true, alt: true, attribution: true, license: true, sourceUrl: true, origin: true } },
       articles: {
         where: opts.includeDrafts ? { contentHtml: { not: "" }, status: { not: "ARCHIVED" } } : { OR: [{ status: "PUBLISHED" }, ...(opts.includeArticleId ? [{ id: opts.includeArticleId }] : [])] },
         include: { category: { select: { slug: true } } },
@@ -19,7 +19,7 @@ export async function loadSiteData(siteId: string, opts: { includeDrafts?: boole
   const images = new Map<string, ImageData>();
   for (const a of s.assets) {
     const v = a.variants as Variant[];
-    if (v.length) images.set(a.id, { id: a.id, widths: v.map((x) => ({ w: x.w, h: x.h })), alt: a.alt, attribution: a.attribution, license: a.license, sourceUrl: a.sourceUrl });
+    if (v.length) images.set(a.id, { id: a.id, widths: v.map((x) => ({ w: x.w, h: x.h })), alt: a.alt, attribution: a.attribution, license: a.license, sourceUrl: a.sourceUrl, ai: a.origin === "AI" });
   }
   return {
     id: s.id, name: s.name, tagline: s.tagline, description: s.description, language: s.language, country: s.country,

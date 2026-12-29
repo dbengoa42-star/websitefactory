@@ -41,6 +41,30 @@ ${notes}
 ${sources.map((s) => `${s.title} — ${s.url}`).join("\n")}
 </fuentes>`;
 
+type StudyInfo = { interests: string; candidates: string[]; language: string; country: string; avoidSensitive: boolean };
+const studyScope = (n: StudyInfo) => n.candidates.length
+  ? `Compara exactamente estos nichos, sin añadir ni quitar ninguno:\n${n.candidates.map((c) => `- ${c}`).join("\n")}`
+  : `Propón 6 nichos distintos entre sí${n.interests ? ` a partir de estos intereses, conocimientos o ideas: ${n.interests}` : ", de temas variados"}. Que sean concretos: "huertos en balcones pequeños" sirve; "jardinería" no.${n.avoidSensitive ? " Descarta los temas de salud, dinero, legales, apuestas, adultos y cualquier otro que Google trate como sensible o restrinja en AdSense." : ""}`;
+
+export const nicheStudyResearchPrompt = (n: StudyInfo) => `Estudia nichos potenciales para una web de contenido en ${lang(n.language)} dirigida a ${country(n.country)}, financiada con publicidad. Hoy es ${today()}.
+
+${studyScope(n)}
+${n.candidates.length && n.interests ? `Contexto de quien la va a crear: ${n.interests}\n` : ""}
+Para cada nicho comprueba con búsquedas quién ocupa los resultados (medios grandes, tiendas, foros o webs pequeñas), qué señales de interés hay (comunidades activas, preguntas repetidas, noticias recientes), qué está mal cubierto, si depende de una temporada y qué riesgos tiene con las políticas de editores de AdSense. Reparte las búsquedas entre todos los nichos. Termina con notas de trabajo por nicho, con lo visto y dónde.`;
+
+export const nicheStudyReportPrompt = (n: StudyInfo, notes: string, sources: { title: string; url: string }[]) => `Convierte estas notas en una comparación de nichos para una web en ${lang(n.language)}, ${country(n.country)}.
+
+${studyScope(n)}
+
+Puntúa de 1 a 5 con el mismo criterio en todos los nichos y usa la escala entera: si todos quedan igual, la comparación no sirve. Cada motivo, en una o dos frases, debe decir en qué te basas; si las notas no dan base suficiente, dilo y puntúa 3. Escribe búsquedas y títulos en ${lang(n.language)} y el resto en español. En competidores usa solo URLs de la lista de fuentes.
+
+<notas>
+${notes}
+</notas>
+<fuentes>
+${sources.map((s) => `${s.title} — ${s.url}`).join("\n")}
+</fuentes>`;
+
 export const DESIGN_SYSTEM = `Eres director de arte y arquitecto de información de medios digitales. Diseñas identidades propias del tema, legibles y sobrias, y evitas los recursos genéricos (degradados morados, nombres con "hub" o "360").`;
 
 export const blueprintPrompt = (s: SiteInfo, research?: string) => `Define la identidad y la estructura de esta web.

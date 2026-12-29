@@ -66,6 +66,25 @@ Es de pago por consulta. Si no la usas, exporta un CSV de Google Keyword Planner
 
 No necesita clave. Solo se ofrecen imágenes con licencia que permite uso comercial, y la autoría se publica con la imagen. Si haces muchas búsquedas, pon un correo o una web de contacto en `WIKIMEDIA_CONTACT`: Wikimedia lo pide a los programas automáticos.
 
+Las licencias que prohíben el uso comercial (NC) o las adaptaciones (ND) quedan fuera.
+
+## Pexels (fotos gratuitas)
+
+1. Crea una cuenta en [Pexels](https://www.pexels.com/api/) y pide una clave de API. Es gratuita.
+2. Pégala en Integraciones, Pexels.
+
+Desde ese momento, las fotos se buscan primero en Pexels y después en Wikimedia Commons. El límite inicial es de 200 peticiones por hora y 20.000 al mes. Pexels pide enlazar a su web y citar al fotógrafo: la aplicación lo hace al pie de cada foto. Consulta su [licencia](https://help.pexels.com/hc/en-us/articles/360042295174-What-is-the-license-of-the-photos-and-videos-on-Pexels): no permite, por ejemplo, dar a entender que las personas o marcas que salen recomiendan tu web.
+
+## Gemini (fotos generadas con IA)
+
+1. En [Google AI Studio](https://aistudio.google.com/apikey), crea una clave de API en un proyecto con la facturación activa. El modelo de imágenes no tiene nivel gratuito.
+2. Pégala en Integraciones, Gemini. La comprobación no genera ninguna imagen ni cuesta dinero.
+3. Para que los artículos nuevos la usen solos, elige «Fotos generadas con IA» al crear la web o en sus ajustes. Desde el editor se puede usar en cualquier web.
+
+Usa `gemini-3.1-flash-image`. Con la [tarifa](https://ai.google.dev/gemini-api/docs/pricing) consultada en diciembre de 2026, una imagen de 1K cuesta unos 0,07 USD y un artículo con tres, unos 0,20. El gasto cuenta en el tope mensual de Ajustes.
+
+Google marca estas imágenes con SynthID, una señal invisible. Además, la web publicada indica al pie que son de IA. No las uses para mostrar un hecho, un lugar o un producto reales.
+
 ## Si algo falla
 
 | Mensaje | Qué revisar |

@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { generateSite } from "@/actions/sites";
-import { COUNTRIES, LANGUAGES, SITE_TYPES, VISUAL_STYLES } from "@/lib/options";
+import { COUNTRIES, IMAGE_MODES, LANGUAGES, SITE_TYPES, VISUAL_STYLES } from "@/lib/options";
 import { cn } from "@/lib/utils";
 import { Options } from "./options";
 import { Button } from "./ui/button";
@@ -13,7 +13,7 @@ import { useAction } from "./use-action";
 
 const STYLE_HELP: Record<string, string> = { editorial: "Serif, aire de revista", minimal: "Neutro, mucho espacio", tecnico: "Preciso, azul sobrio", calido: "Tonos tierra, formas suaves", audaz: "Contraste y titulares grandes" };
 
-export function NewSiteForm({ ai, initial }: { ai: boolean; initial: { niche: string; language: string; country: string; researchId?: string } }) {
+export function NewSiteForm({ ai, imageAi, initial }: { ai: boolean; imageAi: boolean; initial: { niche: string; language: string; country: string; researchId?: string } }) {
   const router = useRouter();
   const { pending, run } = useAction();
   const [auto, setAuto] = useState(ai);
@@ -22,7 +22,7 @@ export function NewSiteForm({ ai, initial }: { ai: boolean; initial: { niche: st
     <form className="grid gap-6" onSubmit={(e) => {
       e.preventDefault();
       const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
-      run(() => generateSite({ name: f.name!, niche: f.niche!, language: f.language!, country: f.country!, audience: f.audience, siteType: f.siteType!, visualStyle: style, monetizationGoal: f.monetizationGoal, domain: f.domain, articleCount: f.articleCount ?? 5, auto, researchId: initial.researchId }), {
+      run(() => generateSite({ name: f.name!, niche: f.niche!, language: f.language!, country: f.country!, audience: f.audience, siteType: f.siteType!, visualStyle: style, imageMode: f.imageMode, monetizationGoal: f.monetizationGoal, domain: f.domain, articleCount: f.articleCount ?? 5, auto, researchId: initial.researchId }), {
         onOk: (d) => { if (d.warning) toast.warning(d.warning, { duration: 12000 }); router.push(`/sites/${d.id}`); },
       });
     }}>
@@ -48,6 +48,7 @@ export function NewSiteForm({ ai, initial }: { ai: boolean; initial: { niche: st
               </label>
             ))}
           </div>
+          <Field label="Imágenes de los artículos" className="mt-5 max-w-md" hint={imageAi ? "Con IA, cada foto cuesta unos 0,07 USD en tu cuenta de Google. Las reales son gratis." : "Las fotos reales se buscan con licencia de uso comercial y se acredita a su autor. Para generarlas con IA, conecta Gemini en Integraciones."}>{(p) => <Select {...p} name="imageMode"><Options of={imageAi ? IMAGE_MODES : { free: IMAGE_MODES.free!, illustration: IMAGE_MODES.illustration! }} /></Select>}</Field>
         </CardBody>
       </Card>
       <Card>

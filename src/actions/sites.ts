@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { COUNTRIES, LANGUAGES, SITE_TYPES, VISUAL_STYLES } from "@/lib/options";
+import { COUNTRIES, IMAGE_MODES, LANGUAGES, SITE_TYPES, VISUAL_STYLES } from "@/lib/options";
 import { brandSchema, footerSchema, hex, legalSchema, navSchema, PUBLISHER_ID, readJson, seoSchema, themeSchema } from "@/lib/site-config";
 import { slugify } from "@/lib/utils";
 import { action } from "@/server/action";
@@ -30,7 +30,7 @@ export const generateSite = action(
   z.object({
     name: z.string().trim().min(2, "Escribe un nombre").max(80), niche: z.string().trim().min(3, "Describe el nicho").max(300),
     language: keyOf(LANGUAGES, "Idioma no disponible"), country: keyOf(COUNTRIES, "País no disponible"), audience: z.string().trim().max(300).default(""),
-    siteType: keyOf(SITE_TYPES, "Tipo no disponible"), visualStyle: keyOf(VISUAL_STYLES, "Estilo no disponible"), monetizationGoal: z.string().trim().max(300).default(""),
+    siteType: keyOf(SITE_TYPES, "Tipo no disponible"), visualStyle: keyOf(VISUAL_STYLES, "Estilo no disponible"), imageMode: keyOf(IMAGE_MODES, "Tipo de imagen no disponible").default("free"), monetizationGoal: z.string().trim().max(300).default(""),
     domain: z.string().trim().toLowerCase().max(253).default(""), articleCount: z.coerce.number().int().min(1).max(30).default(5), auto: z.boolean(), researchId: z.string().optional(),
   }),
   async ({ domain, articleCount, auto, researchId, ...d }, ctx) => {
@@ -55,7 +55,7 @@ export const generateSite = action(
 
 export const updateBasics = action(
   "EDITOR",
-  z.object({ siteId, name: z.string().trim().min(2).max(80), tagline: z.string().trim().max(160), description: z.string().trim().max(200), niche: z.string().trim().min(3).max(300), audience: z.string().trim().max(300), monetizationGoal: z.string().trim().max(300), country: keyOf(COUNTRIES, "País no disponible"), slug: z.string().trim().max(40) }),
+  z.object({ siteId, name: z.string().trim().min(2).max(80), tagline: z.string().trim().max(160), description: z.string().trim().max(200), niche: z.string().trim().min(3).max(300), audience: z.string().trim().max(300), monetizationGoal: z.string().trim().max(300), country: keyOf(COUNTRIES, "País no disponible"), imageMode: keyOf(IMAGE_MODES, "Tipo de imagen no disponible"), slug: z.string().trim().max(40) }),
   async ({ siteId: id, slug, ...d }, ctx) => {
     const s = await getSiteFor(ctx, id);
     const clean = slugify(slug).slice(0, 40);

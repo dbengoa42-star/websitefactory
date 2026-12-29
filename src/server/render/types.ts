@@ -1,6 +1,6 @@
 import type { Brand, Faq, Legal, SeoConfig, Sources, Theme } from "@/lib/site-config";
 
-export type ImageData = { id: string; widths: { w: number; h: number }[]; alt: string; attribution?: string | null; license?: string | null; sourceUrl?: string | null };
+export type ImageData = { id: string; widths: { w: number; h: number }[]; alt: string; attribution?: string | null; license?: string | null; sourceUrl?: string | null; /** Generada con IA: se indica al pie. */ ai?: boolean };
 export type RArticle = {
   id: string; title: string; slug: string; excerpt: string; contentHtml: string; metaTitle: string; metaDescription: string;
   faq: Faq; sources: Sources; categorySlug: string | null; image: ImageData | null; imageAlt: string; authorName: string; publishedAt: Date; updatedAt: Date; keywords: string[];

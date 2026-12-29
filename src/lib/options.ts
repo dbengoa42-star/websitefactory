@@ -50,6 +50,7 @@ export const ARTICLE_STATUS: Record<string, string> = {
   ARCHIVED: "Archivado",
 };
 export const SITE_STATUS: Record<string, string> = { BUILDING: "En construcción", PUBLISHED: "Publicada", UNPUBLISHED: "Despublicada" };
+export const IMAGE_MODES: Record<string, string> = { free: "Fotos reales de uso libre", ai: "Fotos generadas con IA", illustration: "Solo ilustraciones abstractas" };
 export const INTENTS: Record<string, string> = {
   INFORMATIONAL: "Informativa",
   COMMERCIAL: "Comercial",

@@ -52,6 +52,7 @@ model Workspace {
   sites              Site[]
   aiUsage            AiUsage[]
   research           Research[]
+  nicheStudies       NicheStudy[]
 }
 
 model Membership {
@@ -84,6 +85,8 @@ enum IntegrationProvider {
   GOOGLE
   VERCEL
   DATAFORSEO
+  PEXELS
+  GEMINI
 }
 
 enum IntegrationStatus {
@@ -146,6 +149,8 @@ model Site {
   audience         String        @default("")
   siteType         String        @default("blog")
   visualStyle      String        @default("editorial")
+  /// free | ai | illustration
+  imageMode        String        @default("free")
   monetizationGoal String        @default("")
   tagline          String        @default("")
   description      String        @default("")
@@ -240,6 +245,29 @@ model Page {
 }
 
 // ───────────────────────────── Investigación
+
+/// Estudio que propone o compara varios nichos antes de crear una web.
+model NicheStudy {
+  id             String     @id @default(cuid())
+  workspaceId    String
+  interests      String     @default("")
+  /// Nichos escritos por el usuario. Si hay, se comparan solo esos.
+  candidates     String[]
+  language       String
+  country        String
+  avoidSensitive Boolean    @default(true)
+  status         TaskStatus @default(PENDING)
+  error          String?
+  /// Informe validado con zod (ver src/server/ai/schemas.ts).
+  report         Json?
+  /// Métricas reales de DataForSEO por palabra clave, si está conectado.
+  metrics        Json       @default("[]")
+  sources        Json       @default("[]")
+  createdAt      DateTime   @default(now())
+  workspace      Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+}
 
 model Research {
   id          String   @id @default(cuid())
@@ -388,7 +416,7 @@ model Asset {
   /// Variantes webp: [{width, height, bytes, url?}]
   variants    Json
   alt         String    @default("")
-  /// UPLOAD | COMMONS | GENERATED
+  /// UPLOAD | COMMONS | PEXELS | AI | GENERATED (ilustración abstracta)
   origin      String
   license     String?
   attribution String?

@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { inspectUrl, launchWorkflow, sendSitemap, syncMetrics } from "@/actions/publishing";
 import { addRedirect, deleteRedirect, deleteSite, saveLegal, saveSeo, setSiteOnline, updateBasics } from "@/actions/sites";
-import { COUNTRIES } from "@/lib/options";
+import { COUNTRIES, IMAGE_MODES } from "@/lib/options";
 import type { Legal, SeoConfig } from "@/lib/site-config";
 import { formatDate } from "@/lib/utils";
 import { ActionButton } from "./action-button";
@@ -89,7 +89,7 @@ export function LegalForm({ siteId, initial: i, disabled }: { siteId: string; in
   );
 }
 
-export function BasicsForm({ siteId, initial: i, disabled, baseDomain }: { siteId: string; disabled: boolean; baseDomain: string; initial: { name: string; tagline: string; description: string; niche: string; audience: string; monetizationGoal: string; country: string; slug: string } }) {
+export function BasicsForm({ siteId, initial: i, disabled, baseDomain, imageAi }: { siteId: string; disabled: boolean; baseDomain: string; imageAi: boolean; initial: { imageMode: string; name: string; tagline: string; description: string; niche: string; audience: string; monetizationGoal: string; country: string; slug: string } }) {
   const { pending, run } = useAction();
   return (
     <form onSubmit={(e) => { const f = form(e) as typeof i; run(() => updateBasics({ siteId, ...f }), { success: "Cambios guardados" }); }}>
@@ -101,6 +101,7 @@ export function BasicsForm({ siteId, initial: i, disabled, baseDomain }: { siteI
         <Field label="País objetivo">{(p) => <Select {...p} name="country" defaultValue={i.country}><Options of={COUNTRIES} /></Select>}</Field>
         <Field label="Público objetivo">{(p) => <Textarea {...p} name="audience" defaultValue={i.audience} maxLength={300} />}</Field>
         <Field label="Objetivo de monetización">{(p) => <Textarea {...p} name="monetizationGoal" defaultValue={i.monetizationGoal} maxLength={300} />}</Field>
+        <Field label="Imágenes de los artículos nuevos" hint={imageAi ? "Con IA, cada foto cuesta unos 0,07 USD en tu cuenta de Google." : "Para generar fotos con IA, conecta Gemini en Integraciones. Hasta entonces se usan fotos libres."}>{(p) => <Select {...p} name="imageMode" defaultValue={i.imageMode}><Options of={IMAGE_MODES} /></Select>}</Field>
         <Field label="Dirección provisional" hint={`${i.slug}.${baseDomain}`}>{(p) => <Input {...p} name="slug" defaultValue={i.slug} spellCheck={false} />}</Field>
         <div className="sm:col-span-2"><Button type="submit" disabled={pending}>Guardar</Button></div>
       </fieldset>

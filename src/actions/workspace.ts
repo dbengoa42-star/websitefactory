@@ -12,6 +12,8 @@ import { env } from "@/server/env";
 import { UserError } from "@/server/errors";
 import { credentialSchemas, saveCredentials } from "@/server/integrations/credentials";
 import { verifyDataForSeo } from "@/server/integrations/dataforseo";
+import { verifyGemini } from "@/server/integrations/gemini";
+import { searchPexels } from "@/server/integrations/pexels";
 import { Google } from "@/server/integrations/google";
 import { Vercel } from "@/server/integrations/vercel";
 import { log } from "@/server/log";
@@ -34,6 +36,8 @@ export const connect = action(
     credentialSchemas.ANTHROPIC.extend({ provider: z.literal("ANTHROPIC") }),
     credentialSchemas.VERCEL.extend({ provider: z.literal("VERCEL") }),
     credentialSchemas.DATAFORSEO.extend({ provider: z.literal("DATAFORSEO") }),
+    credentialSchemas.PEXELS.extend({ provider: z.literal("PEXELS") }),
+    credentialSchemas.GEMINI.extend({ provider: z.literal("GEMINI") }),
   ]),
   async (d, ctx) => {
     const ws = ctx.workspace.id;
@@ -44,6 +48,12 @@ export const connect = action(
     } else if (d.provider === "VERCEL") {
       const user = await new Vercel(d.token, d.teamId).whoami();
       await saveCredentials(ws, "VERCEL", { token: d.token, teamId: d.teamId }, { hint: user, ...(d.teamId ? { team: d.teamId } : {}) });
+    } else if (d.provider === "PEXELS") {
+      await searchPexels(d.apiKey, "nature", "en", 1);
+      await saveCredentials(ws, "PEXELS", { apiKey: d.apiKey }, { hint: last4(d.apiKey) });
+    } else if (d.provider === "GEMINI") {
+      await verifyGemini(d.apiKey);
+      await saveCredentials(ws, "GEMINI", { apiKey: d.apiKey }, { hint: last4(d.apiKey) });
     } else {
       await verifyDataForSeo(d.login, d.password);
       await saveCredentials(ws, "DATAFORSEO", { login: d.login, password: d.password }, { hint: d.login });
@@ -53,7 +63,7 @@ export const connect = action(
   },
 );
 
-export const disconnect = action("ADMIN", z.object({ provider: z.enum(["ANTHROPIC", "GOOGLE", "VERCEL", "DATAFORSEO"]) }), async ({ provider }, ctx) => {
+export const disconnect = action("ADMIN", z.object({ provider: z.enum(["ANTHROPIC", "GOOGLE", "VERCEL", "DATAFORSEO", "PEXELS", "GEMINI"]) }), async ({ provider }, ctx) => {
   await db.integration.deleteMany({ where: { workspaceId: ctx.workspace.id, provider } });
   if (provider === "GOOGLE") Google.forget(ctx.workspace.id);
   await log({ action: "integration.disconnected", workspaceId: ctx.workspace.id, userId: ctx.user.id, detail: { provider } });

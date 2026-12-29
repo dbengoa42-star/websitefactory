@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { savePage } from "@/actions/sites";
 import { Notice } from "./notice";
+import type { PhotoSources } from "./image-picker";
 import { RichEditor } from "./rich-editor";
 import { Button } from "./ui/button";
 import { Card, CardBody } from "./ui/card";
@@ -11,7 +12,7 @@ import { useAction } from "./use-action";
 import { useUnsaved } from "./use-unsaved";
 
 type P = { id?: string; type: string; title: string; slug: string; contentHtml: string; metaTitle: string; metaDescription: string };
-export function PageEditor({ siteId, initial, disabled, preview }: { siteId: string; initial: P; disabled: boolean; preview: string }) {
+export function PageEditor({ siteId, initial, disabled, preview, photos }: { siteId: string; photos: PhotoSources; initial: P; disabled: boolean; preview: string }) {
   const [d, setD] = useState(initial), [dirty, setDirty] = useState(false);
   const { pending, run } = useAction();
   const router = useRouter();
@@ -23,7 +24,7 @@ export function PageEditor({ siteId, initial, disabled, preview }: { siteId: str
       <div className="grid gap-4">
         {legal && <Notice tone="warn"><p>Texto de partida. Revísalo para tu jurisdicción. Al cambiarlo habrá que confirmar otra vez la revisión en Legal y calidad.</p></Notice>}
         <Input aria-label="Título" placeholder="Título de la página" value={d.title} onChange={(e) => set({ title: e.target.value })} disabled={disabled} required className="h-12 text-lg font-semibold" />
-        <RichEditor siteId={siteId} value={d.contentHtml} onChange={(contentHtml) => set({ contentHtml })} preview={preview} disabled={disabled} />
+        <RichEditor siteId={siteId} photos={photos} query={d.title} value={d.contentHtml} onChange={(contentHtml) => set({ contentHtml })} preview={preview} disabled={disabled} />
       </div>
       <Card className="lg:sticky lg:top-6"><CardBody><fieldset disabled={disabled} className="grid gap-4">
         <Button type="submit" disabled={pending || !dirty}>{dirty ? "Guardar" : "Guardado"}</Button>

@@ -25,10 +25,10 @@ export default async function Page({ params }: { params: Promise<{ siteId: strin
     <>
       <AutoRefresh active={working} />
       <ArticleEditor
-        key={`${a.id}-${a.contentUpdatedAt?.getTime() ?? 0}-${a.status === "GENERATING"}`} siteId={site.id} articleId={a.id} canEdit={canEdit} ai={conn.ai} working={working} status={a.status} preview={base} categories={cats} siteLive={site.status === "PUBLISHED"}
+        key={`${a.id}-${a.contentUpdatedAt?.getTime() ?? 0}-${a.status === "GENERATING"}`} siteId={site.id} articleId={a.id} canEdit={canEdit} photos={{ pexels: conn.pexels, ai: conn.imageAi }} ai={conn.ai} working={working} status={a.status} preview={base} categories={cats} siteLive={site.status === "PUBLISHED"}
         publishedAt={a.publishedAt?.toISOString() ?? null} aiGenerated={a.aiGenerated}
         initial={{ title: a.title, slug: a.slug, primaryKeyword: a.primaryKeyword, secondaryKeywords: a.secondaryKeywords, intent: a.intent, metaTitle: a.metaTitle, metaDescription: a.metaDescription, excerpt: a.excerpt, contentHtml: a.contentHtml, faq, sources, brief: a.brief, categoryId: a.categoryId, featuredAlt: a.featuredAlt, authorName: a.authorName, plannedFor: a.plannedFor?.toISOString().slice(0, 10) ?? null }}
-        image={a.featuredAsset && widest ? { src: `${base}/media/${a.featuredAsset.id}-${widest.w}.webp`, license: a.featuredAsset.license, attribution: a.featuredAsset.attribution, sourceUrl: a.featuredAsset.sourceUrl } : null}
+        image={a.featuredAsset && widest ? { origin: a.featuredAsset.origin, src: `${base}/media/${a.featuredAsset.id}-${widest.w}.webp`, license: a.featuredAsset.license, attribution: a.featuredAsset.attribution, sourceUrl: a.featuredAsset.sourceUrl } : null}
         score={a.contentHtml ? scoreArticle({ ...a, faq, sources, hasImage: !!a.featuredAsset, imageAlt: a.featuredAlt }) : null} blockers={blockers.map((b) => b.message)}
         notes={readJson(reviewNotesSchema, a.reviewNotes, [])} draft={draftSchema.nullable().catch(null).parse(a.pendingDraft)} revisions={a.revisions.map((r) => ({ id: r.id, reason: r.reason, at: r.createdAt.toISOString() }))}
       />

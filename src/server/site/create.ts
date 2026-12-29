@@ -31,7 +31,7 @@ export async function uniqueSlug(name: string) {
   }
 }
 
-export type NewSite = { name: string; niche: string; language: string; country: string; audience: string; siteType: string; visualStyle: string; monetizationGoal: string };
+export type NewSite = { name: string; niche: string; language: string; country: string; audience: string; siteType: string; visualStyle: string; imageMode?: string; monetizationGoal: string };
 
 /** Crea una web válida desde el primer momento, con o sin IA. */
 export async function createSite(workspaceId: string, input: NewSite): Promise<Site> {

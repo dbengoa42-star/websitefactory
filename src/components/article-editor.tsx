@@ -8,6 +8,7 @@ import type { Faq, ReviewNotes, Sources } from "@/lib/site-config";
 import { countWords, formatDate } from "@/lib/utils";
 import { ActionButton } from "./action-button";
 import { Checklist } from "./checklist";
+import type { PhotoSources } from "./image-picker";
 import { FeaturedImage } from "./featured-image";
 import { Notice } from "./notice";
 import { Options } from "./options";
@@ -23,8 +24,9 @@ import { useUnsaved } from "./use-unsaved";
 type Intent = "INFORMATIONAL" | "COMMERCIAL" | "TRANSACTIONAL" | "NAVIGATIONAL";
 type Data = { title: string; slug: string; primaryKeyword: string; secondaryKeywords: string[]; intent: Intent; metaTitle: string; metaDescription: string; excerpt: string; contentHtml: string; faq: Faq; sources: Sources; brief: string; categoryId: string | null; featuredAlt: string; authorName: string; plannedFor: string | null };
 type Props = {
+  photos: PhotoSources;
   siteId: string; articleId: string; canEdit: boolean; ai: boolean; working: boolean; status: string; preview: string; siteLive: boolean; publishedAt: string | null; aiGenerated: boolean;
-  categories: { id: string; name: string }[]; initial: Data; image: { src: string; license: string | null; attribution: string | null; sourceUrl: string | null } | null;
+  categories: { id: string; name: string }[]; initial: Data; image: { origin: string; src: string; license: string | null; attribution: string | null; sourceUrl: string | null } | null;
   score: { score: number; checks: { id: string; label: string; ok: boolean; hint: string }[] } | null; blockers: string[]; notes: ReviewNotes;
   draft: { title: string; contentHtml: string; reviewNotes: ReviewNotes } | null; revisions: { id: string; reason: string; at: string }[];
 };
@@ -59,7 +61,7 @@ export function ArticleEditor(p: Props) {
           <Textarea aria-label="Entradilla" placeholder="Entradilla: una o dos frases" value={d.excerpt} onChange={(e) => set({ excerpt: e.target.value })} className="min-h-16" />
         </fieldset>
         {!has && p.canEdit && !p.working && p.ai && <Card><CardBody className="grid gap-4"><Field label="Indicaciones para la IA" hint="Qué debe responder y qué experiencia o datos propios quieres aportar. Es lo que más diferencia el artículo.">{(x) => <Textarea {...x} value={d.brief} onChange={(e) => set({ brief: e.target.value })} className="min-h-28" />}</Field><div className="flex flex-wrap gap-2">{dirty && <Button onClick={save} disabled={pending}>Guardar indicaciones</Button>}{gen}</div></CardBody></Card>}
-        <RichEditor siteId={p.siteId} value={p.initial.contentHtml} onChange={(contentHtml) => set({ contentHtml })} preview={p.preview} disabled={off} />
+        <RichEditor siteId={p.siteId} photos={p.photos} query={d.primaryKeyword || d.title} value={p.initial.contentHtml} onChange={(contentHtml) => set({ contentHtml })} preview={p.preview} disabled={off} />
         <Card><CardHeader title="Preguntas frecuentes" /><CardBody><fieldset disabled={off} className="grid gap-4">
           {d.faq.map((f, i) => { const up = (x: Partial<Faq[number]>) => set({ faq: d.faq.map((y, j) => (j === i ? { ...y, ...x } : y)) }); return <div key={i} className="grid gap-2 border-b pb-4"><Input aria-label={`Pregunta ${i + 1}`} value={f.question} onChange={(e) => up({ question: e.target.value })} className="font-medium" /><Textarea aria-label={`Respuesta ${i + 1}`} value={f.answer} onChange={(e) => up({ answer: e.target.value })} />{!off && <div><Button size="sm" variant="ghost" onClick={() => set({ faq: d.faq.filter((_, j) => j !== i) })}>Quitar</Button></div>}</div>; })}
           {!off && <div><Button size="sm" variant="outline" onClick={() => set({ faq: [...d.faq, { question: "", answer: "" }] })}>Añadir pregunta</Button></div>}
@@ -92,7 +94,7 @@ export function ArticleEditor(p: Props) {
         </CardBody></Card>
         {p.notes.length > 0 && <Card><CardHeader title="Revisión asistida" description="Avisos de la IA sobre su propio texto. No sustituyen tu lectura." /><CardBody><Notes items={p.notes} /></CardBody></Card>}
         {p.score && <Card><CardHeader title="SEO Score" description="Del texto guardado."><ScoreBadge score={p.score.score} /></CardHeader><CardBody><Checklist items={[...p.score.checks].sort((a, b) => Number(a.ok) - Number(b.ok))} /></CardBody></Card>}
-        <Card><CardHeader title="Imagen destacada" /><CardBody className="grid gap-4"><FeaturedImage siteId={p.siteId} articleId={p.articleId} image={p.image} query={d.primaryKeyword || d.title} disabled={off} onAlt={(featuredAlt) => setD((o) => ({ ...o, featuredAlt }))} />{p.image && <Field label="Texto alternativo">{(x) => <Input {...x} disabled={off} value={d.featuredAlt} onChange={(e) => set({ featuredAlt: e.target.value })} />}</Field>}</CardBody></Card>
+        <Card><CardHeader title="Imagen destacada" /><CardBody className="grid gap-4"><FeaturedImage photos={p.photos} siteId={p.siteId} articleId={p.articleId} image={p.image} query={d.primaryKeyword || d.title} disabled={off} onAlt={(featuredAlt) => setD((o) => ({ ...o, featuredAlt }))} />{p.image && <Field label="Texto alternativo">{(x) => <Input {...x} disabled={off} value={d.featuredAlt} onChange={(e) => set({ featuredAlt: e.target.value })} />}</Field>}</CardBody></Card>
         <Card><CardHeader title="Buscadores" /><CardBody><fieldset disabled={off} className="grid gap-4">
           <Field label="Búsqueda principal">{(x) => <Input {...x} value={d.primaryKeyword} onChange={(e) => set({ primaryKeyword: e.target.value })} />}</Field>
           <Field label="Búsquedas secundarias" hint="Separadas por comas">{(x) => <Input {...x} defaultValue={d.secondaryKeywords.join(", ")} onChange={(e) => set({ secondaryKeywords: e.target.value.split(",") })} />}</Field>

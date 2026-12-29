@@ -10,6 +10,8 @@ export const credentialSchemas = {
   ANTHROPIC: z.object({ apiKey: z.string().trim().min(20, "La clave parece incompleta") }),
   VERCEL: z.object({ token: z.string().trim().min(20, "El token parece incompleto"), teamId: z.string().trim().default("") }),
   DATAFORSEO: z.object({ login: z.string().trim().min(3), password: z.string().trim().min(3) }),
+  PEXELS: z.object({ apiKey: z.string().trim().min(20, "La clave parece incompleta") }),
+  GEMINI: z.object({ apiKey: z.string().trim().min(20, "La clave parece incompleta") }),
   GOOGLE: z.object({ refreshToken: z.string().min(1) }),
 };
 export type Credentials = { [K in keyof typeof credentialSchemas]: z.output<(typeof credentialSchemas)[K]> };
@@ -36,5 +38,5 @@ export async function markIntegrationError(workspaceId: string, provider: Integr
 export async function connections(workspaceId: string) {
   const rows = await db.integration.findMany({ where: { workspaceId }, select: { provider: true, meta: true, status: true, lastError: true, updatedAt: true } });
   const by = Object.fromEntries(rows.map((r) => [r.provider, r])) as Partial<Record<IntegrationProvider, (typeof rows)[number]>>;
-  return { by, ai: !!by.ANTHROPIC || !!env.anthropicKey, aiFromEnv: !by.ANTHROPIC && !!env.anthropicKey, google: !!by.GOOGLE, vercel: !!by.VERCEL, keywords: !!by.DATAFORSEO };
+  return { by, ai: !!by.ANTHROPIC || !!env.anthropicKey, aiFromEnv: !by.ANTHROPIC && !!env.anthropicKey, google: !!by.GOOGLE, vercel: !!by.VERCEL, keywords: !!by.DATAFORSEO, pexels: !!by.PEXELS, imageAi: !!by.GEMINI };
 }

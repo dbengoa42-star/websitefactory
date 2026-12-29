@@ -17,6 +17,10 @@ import { article, para, siteData, words } from "./helpers";
 const opts = { origin: "https://huerto.test", apiOrigin: "http://localhost:3000" };
 const file = (d = siteData(), path = "/regar-verano", o = {}) => renderSite(d, { ...opts, ...o }).find((f) => f.path === path)!;
 
+const { COMMERCIAL_LICENSE } = await import("@/server/integrations/commons");
+const { nicheScore, rankNiches, summarizeMetrics } = await import("@/lib/niche-score");
+const { bodyImages, imgTag, insertBodyImages } = await import("@/server/site/photos");
+
 describe("limpieza de HTML", () => {
   it("elimina scripts, eventos y esquemas peligrosos", () => {
     const h = cleanHtml(`<h1>T</h1><p onclick="x()">a<script>alert(1)</script></p><a href="javascript:alert(1)">x</a><img src="http://x/i.png"><iframe src="https://x"></iframe>`);
@@ -143,4 +147,35 @@ describe("seguridad y utilidades", () => {
   it("corrige paletas ilegibles", () => { const t = normalizeTheme({ ...siteData().theme, background: "#000000", text: "#eeeeee", primary: "#ffffee" }); expect(contrast(t.text, t.background)).toBeGreaterThan(7); expect(contrast(t.primary, t.background)).toBeGreaterThanOrEqual(3); });
   it("marca los datos legales que faltan", () => { const i = { siteName: "X", legal: { ownerName: "", taxId: "", address: "", email: "" }, ads: true, analytics: true, googleCmp: true }; expect(legalDocs("es", i).LEGAL.html).toContain(PENDING); expect(legalDocs("es", { ...i, legal: { ownerName: "Ana", taxId: "1", address: "C/ 1", email: "a@b.es" } }).LEGAL.html).not.toContain(PENDING); });
   it("calcula el coste", () => expect(costUsd("claude-opus-5-6", { input: 1e6, output: 1e6, cacheRead: 0, cacheWrite: 0, webSearches: 100 })).toBeCloseTo(25));
+});
+
+describe("puntuación de nichos", () => {
+  const n = (v: number, keywords = ["a"]) => ({ demand: v, ease: v, ads: v, breadth: v, safety: v, keywords });
+  const row = (phrase: string, volume: number | null, difficulty = 20) => ({ phrase, volume, cpc: 1, difficulty });
+  it("va de 0 a 100 y ordena de mejor a peor", () => {
+    expect(nicheScore(n(1))).toBe(0); expect(nicheScore(n(5))).toBe(100);
+    expect(rankNiches([n(2), n(4)], []).list.map((x) => x.score)).toEqual([75, 25]);
+  });
+  it("solo puntúa con datos si los hay de todos", () => {
+    const some = rankNiches([n(3, ["a"]), n(3, ["b"])], [row("a", 5000), row("b", null)]);
+    expect(some.withData).toBe(false); expect(some.list.every((x) => x.score === 50)).toBe(true);
+    const all = rankNiches([n(3, ["a"]), n(3, ["B"])], [row("a", 100), row("b", 90000)]);
+    expect(all.withData).toBe(true); expect(all.list[0]!.niche.keywords).toEqual(["B"]);
+  });
+  it("suma volúmenes y usa la mediana del CPC", () => expect(summarizeMetrics(["a", "b", "c"], [row("a", 10), { ...row("b", 30), cpc: 9 }, { ...row("c", null), cpc: null }])).toEqual({ volume: 40, keywords: 2, cpc: 5, difficulty: 20 }));
+});
+
+describe("fotos en el texto", () => {
+  it("las coloca en su sección y las conserva al reescribir", () => {
+    const html = insertBodyImages("<p>i</p><h2>Uno</h2><p>a</p><h2>Dos</h2><p>b</p>", [{ heading: "dos", img: imgTag("/media/x-800.webp", 'Una "maceta"') }]);
+    expect(html.replaceAll("\n", "")).toBe('<p>i</p><h2>Uno</h2><p>a</p><h2>Dos</h2><p>b</p><img src="/media/x-800.webp" alt="Una &quot;maceta&quot;">');
+    const moved = insertBodyImages("<h2>Dos</h2><p>nuevo</p><h2>Tres</h2><p>c</p>", bodyImages(html));
+    expect(moved.replaceAll("\n", "")).toMatch(/^<h2>Dos<\/h2><p>nuevo<\/p><img [^>]+><h2>Tres/);
+  });
+  it("no toca el texto si no hay imágenes", () => expect(insertBodyImages("<p>a</p><p>b</p>", [])).toBe("<p>a</p><p>b</p>"));
+});
+
+it("solo acepta licencias que permiten uso comercial y adaptación", () => {
+  for (const ok of ["CC0", "CC BY 2.0", "CC BY-SA 4.0", "CC BY-SA 3.0 de", "CC BY-SA 4.0-3.0-2.5", "Public domain"]) expect(COMMERCIAL_LICENSE.test(ok), ok).toBe(true);
+  for (const no of ["CC BY-NC 4.0", "CC BY-NC-SA 3.0", "CC BY-ND 4.0", "CC BY-NC", "Fair use", ""]) expect(COMMERCIAL_LICENSE.test(no), no).toBe(false);
 });

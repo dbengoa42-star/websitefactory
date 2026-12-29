@@ -9,7 +9,7 @@ import { UserError } from "../errors";
 
 const WIDTHS = [480, 800, 1200];
 export type Variant = { w: number; h: number; url?: string };
-type Meta = { alt: string; origin: "UPLOAD" | "COMMONS" | "GENERATED"; license?: string; attribution?: string; sourceUrl?: string };
+type Meta = { alt: string; origin: "UPLOAD" | "COMMONS" | "PEXELS" | "AI" | "GENERATED"; license?: string; attribution?: string; sourceUrl?: string };
 
 /** Convierte a webp en varios tamaños, sin metadatos, y guarda en Blob o en PostgreSQL. */
 export async function createAsset(siteId: string, input: Buffer, meta: Meta) {

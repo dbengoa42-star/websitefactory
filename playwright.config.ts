@@ -9,6 +9,6 @@ export default defineConfig({
   use: { actionTimeout: 15_000, baseURL: "http://localhost:3100", locale: "es-ES", timezoneId: "Europe/Madrid", launchOptions: { executablePath: process.env.CHROMIUM_PATH || undefined } },
   webServer: [
     { command: "npx prisma migrate deploy && npx tsx tests/e2e/fake-ai-server.ts", port: 4010, env, reuseExistingServer: !process.env.CI },
-    { command: "npm run build && npx next start -p 3100", port: 3100, env, timeout: 240_000, reuseExistingServer: !process.env.CI },
+    { command: "npm run build && NODE_OPTIONS=\"--import ./tests/e2e/fake-photos-preload.mjs\" npx next start -p 3100", port: 3100, env, timeout: 240_000, reuseExistingServer: !process.env.CI },
   ],
 });

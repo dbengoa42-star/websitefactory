@@ -1,18 +1,17 @@
 import "server-only";
 import { z } from "zod";
 import type { Article, Site } from "@/generated/prisma/client";
-import { faqSchema, readJson, reviewNotesSchema, sourcesSchema, themeSchema } from "@/lib/site-config";
+import { faqSchema, readJson, reviewNotesSchema, sourcesSchema } from "@/lib/site-config";
 import { stripHtml } from "@/lib/utils";
 import { getAI } from "../ai";
 import { ARTICLE_RESEARCH_SYSTEM, ARTICLE_SYSTEM, articlePrompt, articleResearchPrompt, planPrompt, REVIEW_SYSTEM, reviewPrompt } from "../ai/prompts";
 import { articleSchema, planSchema, reviewSchema } from "../ai/schemas";
 import { db } from "../db";
 import { PermanentError, UserError } from "../errors";
-import { downloadCommons, searchCommons } from "../integrations/commons";
 import { enqueue } from "../jobs/queue";
-import { coverSvg, createAsset } from "./assets";
 import { freeSlug } from "./create";
 import { requestPublish } from "./publish";
+import { bodyImages, illustrateArticle, insertBodyImages, type BodyPhotoIdea, type PhotoIdea } from "./photos";
 import { cleanHtml } from "./sanitize";
 import { qualityBlockers } from "./seo-score";
 import { keywordPriority } from "./research";
@@ -101,24 +100,44 @@ export async function writeArticle(payload: { articleId: string; refresh: boolea
   const ai = await getAI(site.workspaceId);
   const d = await ai.object({
     system: ARTICLE_SYSTEM, schema: articleSchema, effort: "high", meta: { workspaceId: site.workspaceId, siteId: site.id, task: "article.write" },
-    prompt: articlePrompt(site, a, payload.notes, payload.sources, internal, a.contentHtml || undefined),
+    prompt: articlePrompt(site, a, payload.notes, payload.sources, internal, a.contentHtml.replace(/<img\b[^>]*>/g, "") || undefined),
   });
   // Solo sobreviven los enlaces a rutas existentes y a fuentes que aparecieron en la búsqueda.
   const allowed = new Map(payload.sources.map((s) => [s.url, s]));
-  const contentHtml = cleanHtml(d.contentHtml, { internal: new Set(internal.map((i) => i.path)), external: new Set(allowed.keys()) });
-  if (!stripHtml(contentHtml)) throw new UserError("La IA devolvió un artículo vacío.");
+  const text = cleanHtml(d.contentHtml, { internal: new Set(internal.map((i) => i.path)), external: new Set(allowed.keys()) });
+  if (!stripHtml(text)) throw new UserError("La IA devolvió un artículo vacío.");
+  // La IA no escribe imágenes: las que ya tuviera el artículo pasan al texto nuevo.
+  const contentHtml = insertBodyImages(text, bodyImages(a.contentHtml));
   const draft: Draft = {
     title: d.title.trim().slice(0, 200), metaTitle: d.metaTitle.trim().slice(0, 120), metaDescription: d.metaDescription.trim().slice(0, 300), excerpt: d.excerpt.trim().slice(0, 500), contentHtml,
     faq: readJson(faqSchema, d.faq.slice(0, 10).map((f) => ({ question: f.question, answer: stripHtml(f.answer) })), []),
     sources: d.sourceUrls.flatMap((u) => allowed.get(u) ?? []).filter((s, i, all) => all.findIndex((x) => x.url === s.url) === i), reviewNotes: [],
   };
-  if (payload.refresh) await db.article.update({ where: { id: a.id }, data: { pendingDraft: draft } });
-  else {
+  const review = { articleId: a.id, refresh: payload.refresh, previous: payload.previous, notes: payload.notes };
+  if (payload.refresh) {
+    await db.article.update({ where: { id: a.id }, data: { pendingDraft: draft } });
+    await enqueueReview(site, review);
+  } else {
     await saveRevision(a, "Antes de regenerar con IA");
-    const image = a.featuredAssetId ? {} : await pickImage(site, a.id, d.imageQuery, d.imageAlt);
-    await db.article.update({ where: { id: a.id }, data: { ...draft, ...image, aiGenerated: true } });
+    await db.article.update({ where: { id: a.id }, data: { ...draft, aiGenerated: true } });
+    // Las fotos van en su propia tarea: si fallan, el texto ya está guardado y no se paga dos veces.
+    await enqueue("article.images", { siteId: site.id, workspaceId: site.workspaceId, payload: { review, featured: { query: d.imageQuery, description: d.imageAlt }, body: d.bodyImages }, dedupeKey: `article:${a.id}:images`, maxAttempts: 1 });
   }
-  await enqueue("article.review", { siteId: site.id, workspaceId: site.workspaceId, payload: { articleId: a.id, refresh: payload.refresh, previous: payload.previous, notes: payload.notes }, dedupeKey: `article:${a.id}:review` });
+}
+
+type Review = { articleId: string; refresh: boolean; previous: string; notes: string };
+const enqueueReview = (site: { id: string; workspaceId: string }, payload: Review) =>
+  enqueue("article.review", { siteId: site.id, workspaceId: site.workspaceId, payload, dedupeKey: `article:${payload.articleId}:review` });
+
+export async function addArticleImages(payload: { review: Review; featured: PhotoIdea; body: BodyPhotoIdea[] }) {
+  const a = await load(payload.review.articleId);
+  if (!a) return;
+  try {
+    await illustrateArticle(a.site, a, payload.featured, payload.body);
+  } catch (e) {
+    console.error("images", e);
+  }
+  await enqueueReview(a.site, payload.review);
 }
 
 export async function reviewArticle(payload: { articleId: string; refresh: boolean; notes: string }) {
@@ -141,22 +160,6 @@ export async function generationFailed(payload: { articleId: string }, message: 
     await db.article.update({ where: { id: a.id }, data: { status: a.contentHtml ? "IN_REVIEW" : "IDEA", reviewNotes: [{ severity: "alta", quote: "", problem: `La generación no terminó: ${message}`, suggestion: "Corrige la causa y vuelve a generarlo." }] } });
     await pokeWorkflow(a.siteId);
   }
-}
-
-async function pickImage(site: Site, articleId: string, query: string, alt: string) {
-  try {
-    const used = new Set((await db.asset.findMany({ where: { siteId: site.id, origin: "COMMONS" }, select: { sourceUrl: true } })).map((a) => a.sourceUrl));
-    const hit = (await searchCommons(query)).find((i) => !used.has(i.pageUrl));
-    if (hit) {
-      const asset = await createAsset(site.id, await downloadCommons(hit.url), { alt: "", origin: "COMMONS", license: hit.license, attribution: hit.attribution, sourceUrl: hit.pageUrl });
-      // El texto alternativo sale del título real de la foto, no de lo que la IA imaginó.
-      return { featuredAssetId: asset.id, featuredAlt: hit.title.replace(/[_-]+/g, " ").slice(0, 200) };
-    }
-  } catch (e) {
-    if (!(e instanceof UserError)) console.error("image", e);
-  }
-  const asset = await createAsset(site.id, Buffer.from(coverSvg(readJson(themeSchema, site.theme, {}), articleId)), { alt: "", origin: "GENERATED" });
-  return { featuredAssetId: asset.id, featuredAlt: `Ilustración abstracta para el artículo: ${alt}`.slice(0, 200) };
 }
 
 export const saveRevision = async (a: Article, reason: string) => {

@@ -6,7 +6,7 @@ import { Button } from "./ui/button";
 import { Field, Input } from "./ui/form";
 import { useAction } from "./use-action";
 
-type Provider = "ANTHROPIC" | "GOOGLE" | "VERCEL" | "DATAFORSEO";
+type Provider = "ANTHROPIC" | "GOOGLE" | "VERCEL" | "DATAFORSEO" | "PEXELS" | "GEMINI";
 export function ConnectForm({ provider, fields }: { provider: Exclude<Provider, "GOOGLE">; fields: { name: string; label: string; hint?: string; secret?: boolean; optional?: boolean }[] }) {
   const { pending, run } = useAction();
   const ref = useRef<HTMLFormElement>(null);

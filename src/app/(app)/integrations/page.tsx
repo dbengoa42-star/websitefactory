@@ -60,6 +60,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           <CardHeader title="DataForSEO" description="Volumen, CPC, competencia y dificultad reales. Es un servicio de pago." />
           <CardBody className="grid gap-4"><State p="DATAFORSEO" />{admin && <ConnectForm provider="DATAFORSEO" fields={[{ name: "login", label: "Usuario de la API" }, { name: "password", label: "Contraseña de la API", secret: true }]} />}<p className="text-[13px] text-muted-foreground">Las credenciales están en <Ext href="https://app.dataforseo.com/api-access">tu panel de DataForSEO</Ext>. Sin esta conexión puedes importar un CSV de Google Keyword Planner, Ahrefs o Semrush.</p></CardBody>
         </Card>
+        <Card>
+          <CardHeader title="Pexels" description="Banco de fotografías gratuitas para uso comercial. Es opcional: sin él se busca en Wikimedia Commons, que no necesita clave." />
+          <CardBody className="grid gap-4"><State p="PEXELS" />{admin && <ConnectForm provider="PEXELS" fields={[{ name: "apiKey", label: "Clave de Pexels", secret: true }]} />}<p className="text-[13px] text-muted-foreground">La clave es gratuita y se pide en <Ext href="https://www.pexels.com/api/">la página de la API de Pexels</Ext>. Cada foto se publica con el nombre de su autor y un enlace al original.</p></CardBody>
+        </Card>
+        <Card>
+          <CardHeader title="Gemini" description="Genera fotografías con la IA de Google. Es un servicio de pago." />
+          <CardBody className="grid gap-4"><State p="GEMINI" />{admin && <ConnectForm provider="GEMINI" fields={[{ name: "apiKey", label: "Clave de Gemini", secret: true }]} />}<p className="text-[13px] text-muted-foreground">Crea la clave en <Ext href="https://aistudio.google.com/apikey">Google AI Studio</Ext>, con la facturación activa. Cada foto cuesta unos 0,07 USD, que cuentan en el tope mensual de Ajustes. En la web se indica que la imagen está hecha con IA.</p></CardBody>
+        </Card>
       </div>
     </>
   );

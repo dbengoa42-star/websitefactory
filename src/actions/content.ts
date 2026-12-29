@@ -2,20 +2,22 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import type { Site } from "@/generated/prisma/client";
 import { COUNTRIES, LANGUAGES } from "@/lib/options";
-import { faqSchema, sourcesSchema, themeSchema, readJson } from "@/lib/site-config";
+import { faqSchema, sourcesSchema, readJson } from "@/lib/site-config";
 import { slugify } from "@/lib/utils";
 import { action } from "@/server/action";
 import { getSiteFor, type Ctx } from "@/server/auth";
 import { getAI } from "@/server/ai";
 import { db } from "@/server/db";
 import { UserError } from "@/server/errors";
-import { downloadCommons, searchCommons } from "@/server/integrations/commons";
+import { searchPhotos } from "@/server/integrations/photos";
 import { keywordIdeas } from "@/server/integrations/dataforseo";
 import { enqueue } from "@/server/jobs/queue";
 import { log } from "@/server/log";
 import { approve, blockersFor, draftSchema, moveUrl, planArticles, pokeWorkflow, publishArticle, requestGeneration, saveRevision } from "@/server/site/articles";
-import { coverSvg, createAsset } from "@/server/site/assets";
+import { createAsset } from "@/server/site/assets";
+import { assetFromAI, assetFromPhoto, assetSrc, illustration } from "@/server/site/photos";
 import { freeSlug, slugTaken } from "@/server/site/create";
 import { requestPublish } from "@/server/site/publish";
 import { parseKeywordCsv, refreshMetrics, saveMetrics } from "@/server/site/research";
@@ -42,6 +44,27 @@ export const startResearch = action("EDITOR", z.object({ niche: z.string().trim(
 });
 export const deleteResearch = action("EDITOR", z.object({ id: z.string() }), async (d, ctx) => {
   await db.research.deleteMany({ where: { id: d.id, workspaceId: ctx.workspace.id } });
+  revalidatePath("/research");
+});
+
+export const startNicheStudy = action(
+  "EDITOR",
+  z.object({
+    interests: z.string().trim().max(600).default(""), candidates: z.string().max(2500).default("").transform((t) => [...new Set(t.split("\n").map((l) => l.trim()).filter(Boolean))]),
+    language: z.string().refine((l) => l in LANGUAGES), country: z.string().refine((c) => c in COUNTRIES), avoidSensitive: z.boolean().default(true),
+  }),
+  async (d, ctx) => {
+    if (d.candidates.length === 1) throw new UserError("Escribe al menos dos nichos para compararlos, o usa «Investigar un nicho».");
+    if (d.candidates.length > 8) throw new UserError("Se pueden comparar hasta ocho nichos a la vez.");
+    if (d.candidates.some((c) => c.length < 3 || c.length > 200)) throw new UserError("Cada nicho debe tener entre 3 y 200 caracteres.");
+    await getAI(ctx.workspace.id);
+    const r = await db.nicheStudy.create({ data: { ...d, workspaceId: ctx.workspace.id } });
+    await enqueue("niches.run", { workspaceId: ctx.workspace.id, payload: { studyId: r.id }, dedupeKey: `niches:${r.id}` });
+    return { id: r.id };
+  },
+);
+export const deleteNicheStudy = action("EDITOR", z.object({ id: z.string() }), async (d, ctx) => {
+  await db.nicheStudy.deleteMany({ where: { id: d.id, workspaceId: ctx.workspace.id } });
   revalidatePath("/research");
 });
 
@@ -189,35 +212,38 @@ export const moveArticleDate = action("EDITOR", ref.extend({ date: z.coerce.date
 });
 
 // ── Imágenes
-export const findImages = action("EDITOR", z.object({ query: z.string().trim().min(2, "Escribe qué buscar").max(100) }), async (d) => searchCommons(d.query));
+export const findImages = action("EDITOR", z.object({ siteId, provider: z.enum(["commons", "pexels"]), query: z.string().trim().min(2, "Escribe qué buscar").max(100) }), async (d, ctx) => {
+  const site = await getSiteFor(ctx, d.siteId);
+  return searchPhotos(site.workspaceId, d.provider, d.query, site.language);
+});
 
-export const setFeaturedImage = action(
-  "EDITOR",
-  z.discriminatedUnion("source", [
-    ref.extend({ source: z.literal("upload"), file: z.instanceof(File) }),
-    ref.extend({ source: z.literal("commons"), url: z.url(), pageUrl: z.url({ protocol: /^https$/, hostname: /^commons\.wikimedia\.org$/ }), license: z.string().max(100), attribution: z.string().max(300), alt: z.string().max(200) }),
-    ref.extend({ source: z.literal("generated") }),
-    ref.extend({ source: z.literal("none") }),
-  ]),
-  async (d, ctx) => {
-    const { site, article: a } = await getArticle(ctx, d);
-    let data: { featuredAssetId: string | null; featuredAlt?: string };
-    if (d.source === "none") data = { featuredAssetId: null, featuredAlt: "" };
-    else if (d.source === "upload") {
-      if (d.file.size > 4e6) throw new UserError("La imagen supera los 4 MB.");
-      data = { featuredAssetId: (await createAsset(site.id, Buffer.from(await d.file.arrayBuffer()), { alt: "", origin: "UPLOAD" })).id, featuredAlt: "" };
-    } else if (d.source === "commons") data = { featuredAssetId: (await createAsset(site.id, await downloadCommons(d.url), { alt: "", origin: "COMMONS", license: d.license, attribution: d.attribution, sourceUrl: d.pageUrl })).id, featuredAlt: d.alt };
-    else data = { featuredAssetId: (await createAsset(site.id, Buffer.from(coverSvg(readJson(themeSchema, site.theme, {}), `${a.id}${Date.now()}`)), { alt: "", origin: "GENERATED" })).id, featuredAlt: "Ilustración abstracta" };
-    await db.article.update({ where: { id: a.id }, data });
-    refresh(d.siteId);
-    return { assetId: data.featuredAssetId, alt: data.featuredAlt ?? "" };
-  },
-);
+/** De dónde sale una imagen: archivo propio, foto libre, foto generada con IA o ilustración abstracta. */
+const imageChoice = z.discriminatedUnion("source", [
+  z.object({ source: z.literal("upload"), file: z.instanceof(File) }),
+  z.object({ source: z.literal("free"), provider: z.enum(["commons", "pexels"]), title: z.string().max(500), url: z.url(), pageUrl: z.url(), license: z.string().max(100), attribution: z.string().max(300) }),
+  z.object({ source: z.literal("ai"), prompt: z.string().trim().min(5, "Describe la escena").max(1000) }),
+  z.object({ source: z.literal("illustration") }),
+]);
+async function assetFor(site: Site, c: z.output<typeof imageChoice>, context: string) {
+  if (c.source === "upload") {
+    if (c.file.size > 4e6) throw new UserError("La imagen supera los 4 MB.");
+    return { asset: await createAsset(site.id, Buffer.from(await c.file.arrayBuffer()), { alt: "", origin: "UPLOAD" }), alt: "" };
+  }
+  if (c.source === "free") return { asset: await assetFromPhoto(site.id, { ...c, thumb: "" }), alt: c.title.slice(0, 200) };
+  if (c.source === "ai") return { asset: await assetFromAI(site, c.prompt, context), alt: c.prompt.slice(0, 200) };
+  return { asset: await illustration(site, `${site.id}${Date.now()}`), alt: "Ilustración abstracta" };
+}
 
-export const uploadContentImage = action("EDITOR", z.object({ siteId, file: z.instanceof(File) }), async (d, ctx) => {
-  await getSiteFor(ctx, d.siteId);
-  if (d.file.size > 4e6) throw new UserError("La imagen supera los 4 MB.");
-  const a = await createAsset(d.siteId, Buffer.from(await d.file.arrayBuffer()), { alt: "", origin: "UPLOAD" });
-  const v = a.variants as { w: number }[];
-  return { src: `/media/${a.id}-${v.at(-1)!.w}.webp` };
+export const setFeaturedImage = action("EDITOR", ref.extend({ choice: imageChoice.nullable() }), async (d, ctx) => {
+  const { site, article: a } = await getArticle(ctx, d);
+  const r = d.choice ? await assetFor(site, d.choice, a.title) : null;
+  await db.article.update({ where: { id: a.id }, data: { featuredAssetId: r?.asset.id ?? null, featuredAlt: r?.alt ?? "" } });
+  refresh(d.siteId);
+  return { alt: r?.alt ?? "" };
+});
+
+/** Guarda una imagen para insertarla en el texto. El pie con la autoría lo añade la web al publicarse. */
+export const addContentImage = action("EDITOR", z.object({ siteId, choice: imageChoice }), async (d, ctx) => {
+  const r = await assetFor(await getSiteFor(ctx, d.siteId), d.choice, "");
+  return { src: assetSrc(r.asset), alt: r.alt };
 });

@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeAnthropic, para } from "./helpers";
+import { photoState, withFakePhotos } from "./fake-photos.mjs";
 
-vi.mock("@/server/integrations/commons", () => ({ searchCommons: async () => [], downloadCommons: async () => Buffer.alloc(0) }));
+globalThis.fetch = withFakePhotos(globalThis.fetch);
 // Los navegadores no participan: se simulan sesión y cookies de Next.
 const jar = new Map<string, string>();
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: (k: string) => (jar.has(k) ? { value: jar.get(k) } : undefined), set: (k: string, v: string) => void jar.set(k, v) }), headers: async () => new Headers() }));
@@ -62,6 +63,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   Object.assign(ai.state, { fail: 0, malformed: 0, stop: "" });
   ai.calls.length = 0;
+  Object.assign(photoState, { calls: [], commons: true, geminiFinish: "" });
   await db.$executeRawUnsafe(`TRUNCATE "User","Workspace","Job","AuditLog","RateLimit" CASCADE`);
 });
 afterAll(async () => { await ai.close(); await db.$disconnect(); });
@@ -77,7 +79,7 @@ describe("proceso completo de creación", () => {
     expect((await step("review")).status).toBe("NEEDS_REVIEW");
     expect((await db.workflowRun.findUniqueOrThrow({ where: { id: run.id } })).status).toBe("NEEDS_REVIEW");
 
-    const s = await db.site.findUniqueOrThrow({ where: { id: site.id }, include: { articles: true, pages: true, categories: true, keywords: true } });
+    const s = await db.site.findUniqueOrThrow({ where: { id: site.id }, include: { articles: true, pages: true, categories: { orderBy: { position: "asc" } }, keywords: true } });
     expect(s.categories.map((c) => c.name)).toEqual(["Riego", "Plagas"]);
     expect((s.theme as { background: string }).background).toBe("#ffffff"); // la IA propuso un fondo oscuro
     expect(s.keywords.length).toBe(14);
@@ -337,5 +339,135 @@ describe("permisos y aislamiento", () => {
     expect((await send({ ...m, accept: "1", website: "spam" })).status).toBe(200);
     expect((await send(m)).status).toBe(400);
     expect(await db.contactMessage.count()).toBe(1);
+  });
+});
+
+describe("estudio de nichos", () => {
+  const ask = { interests: "plantas", candidates: "", language: "es", country: "ES", avoidSensitive: true };
+  it("propone nichos, descarta fuentes inventadas y valores fuera de escala", async () => {
+    await login();
+    const r = await contentActions.startNicheStudy(ask);
+    if (!r.ok) throw new Error(r.error);
+    await drain();
+    const s = await db.nicheStudy.findUniqueOrThrow({ where: { id: r.data.id } });
+    expect(s.status).toBe("COMPLETED");
+    const report = s.report as { niches: { name: string; ease: number; competitors: { url: string }[] }[] };
+    expect(report.niches.map((n) => n.name)).toEqual(["Furgonetas camper de alquiler", "Huertos en balcones pequeños"]);
+    expect(report.niches[0]!.ease).toBe(5);
+    expect(report.niches[0]!.competitors).toEqual([{ name: "Real", url: "https://example.org/fuente" }]);
+    expect(s.metrics).toEqual([]);
+  });
+  it("compara la lista propia, la valida y no la ve otro espacio", async () => {
+    await login();
+    expect(await contentActions.startNicheStudy({ ...ask, candidates: "solo uno" })).toMatchObject({ ok: false });
+    expect(await contentActions.startNicheStudy({ ...ask, candidates: Array.from({ length: 9 }, (_, i) => `nicho ${i}`).join("\n") })).toMatchObject({ ok: false });
+    const r = await contentActions.startNicheStudy({ ...ask, candidates: "huertos\nfurgonetas\n\nhuertos" });
+    if (!r.ok) throw new Error(r.error);
+    expect((await db.nicheStudy.findUniqueOrThrow({ where: { id: r.data.id } })).candidates).toEqual(["huertos", "furgonetas"]);
+    await login();
+    await contentActions.deleteNicheStudy({ id: r.data.id });
+    expect(await db.nicheStudy.count({ where: { id: r.data.id } })).toBe(1);
+  });
+  it("si la IA falla, el estudio queda con su error", async () => {
+    await login();
+    ai.state.fail = 99; ai.state.status = 401;
+    const r = await contentActions.startNicheStudy(ask);
+    if (!r.ok) throw new Error(r.error);
+    await drain();
+    ai.state.status = 529;
+    expect(await db.nicheStudy.findUniqueOrThrow({ where: { id: r.data.id } })).toMatchObject({ status: "ERROR", error: expect.any(String) });
+  });
+});
+
+describe("fotografías", () => {
+  const PEXELS = "clave-pexels-de-prueba-000", GEMINI = "clave-gemini-de-prueba-000";
+  async function generated(wsId: string, imageMode = "free") {
+    const s = await createSite(wsId, { ...input, imageMode });
+    const a = await db.article.create({ data: { siteId: s.id, title: "Riego", slug: "riego", primaryKeyword: "riego" } });
+    await requestGeneration(s, a.id);
+    await drain();
+    return { site: s, article: await db.article.findUniqueOrThrow({ where: { id: a.id }, include: { featuredAsset: true } }), assets: await db.asset.findMany({ where: { siteId: s.id }, orderBy: { createdAt: "asc" } }) };
+  }
+  it("sin claves usa Commons: portada y dos fotos en el texto, distintas y acreditadas", async () => {
+    const { ws } = await workspace();
+    const { site, article, assets } = await generated(ws.id);
+    expect(article.status).toBe("IN_REVIEW");
+    expect(article.featuredAsset).toMatchObject({ origin: "COMMONS", license: "CC BY-SA 4.0", attribution: "Autora Commons, Wikimedia Commons" });
+    expect(assets).toHaveLength(3);
+    expect(new Set(assets.map((x) => x.sourceUrl)).size).toBe(3);
+    expect(article.contentHtml.match(/<img /g)).toHaveLength(2);
+    // La primera va en su sección, tras el primer párrafo.
+    expect(article.contentHtml).toMatch(/<h2>Dos<\/h2>\s*<p>[^<]*<\/p>\s*<img src="\/media\//);
+    const { loadSiteData } = await import("@/server/site/load");
+    const { renderSite } = await import("@/server/render");
+    const html = renderSite(await loadSiteData(site.id, { includeDrafts: true }), { origin: "https://x.es", apiOrigin: "https://p.es" }).find((f) => f.path === "/riego")!.body;
+    expect(html.match(/<figcaption>/g)).toHaveLength(3);
+    // Al rehacer el texto, las fotos que ya estaban se conservan y no se añaden más.
+    await requestGeneration(site, article.id);
+    await drain();
+    const again = await db.article.findUniqueOrThrow({ where: { id: article.id } });
+    expect(again.contentHtml.match(/<img /g)).toHaveLength(2);
+    expect(await db.asset.count({ where: { siteId: site.id } })).toBe(3);
+  });
+  it("con Pexels conectado busca allí primero", async () => {
+    const { ws } = await workspace();
+    await saveCredentials(ws.id, "PEXELS", { apiKey: PEXELS }, {});
+    const { article } = await generated(ws.id);
+    expect(article.featuredAsset).toMatchObject({ origin: "PEXELS", attribution: "Fotógrafa Pexels, Pexels", sourceUrl: expect.stringContaining("https://www.pexels.com/photo/") });
+    expect(photoState.calls.some((c: { url: string }) => c.url.includes("wikimedia"))).toBe(false);
+  });
+  it("genera con IA, apunta el gasto y lo indica en la web", async () => {
+    const { ws } = await workspace();
+    await saveCredentials(ws.id, "GEMINI", { apiKey: GEMINI }, {});
+    const { site, article, assets } = await generated(ws.id, "ai");
+    expect(assets.map((a) => a.origin)).toEqual(["AI", "AI", "AI"]);
+    expect(article.featuredAlt).toBe("Regadera");
+    const usage = await db.aiUsage.findMany({ where: { workspaceId: ws.id, task: "image" } });
+    expect(usage).toHaveLength(3);
+    expect(Number(usage[0]!.costUsd)).toBeCloseTo(0.06725, 5);
+    const { loadSiteData } = await import("@/server/site/load");
+    const { renderSite } = await import("@/server/render");
+    const html = renderSite(await loadSiteData(site.id, { includeDrafts: true }), { origin: "https://x.es", apiOrigin: "https://p.es" }).find((f) => f.path === "/riego")!.body;
+    expect(html.match(/Imagen generada con inteligencia artificial/g)).toHaveLength(3);
+  });
+  it("si no hay foto, el artículo sigue con una ilustración", async () => {
+    const { ws } = await workspace();
+    photoState.commons = false;
+    const { article, assets } = await generated(ws.id);
+    expect(article).toMatchObject({ status: "IN_REVIEW", featuredAsset: { origin: "GENERATED" } });
+    expect(assets).toHaveLength(1);
+    photoState.calls.length = 0;
+    await generated(ws.id, "illustration");
+    expect(photoState.calls).toEqual([]);
+  });
+  it("si Gemini se niega usa una foto libre, y respeta el presupuesto", async () => {
+    const { ws } = await workspace();
+    await saveCredentials(ws.id, "GEMINI", { apiKey: GEMINI }, {});
+    photoState.geminiFinish = "IMAGE_SAFETY";
+    expect((await generated(ws.id, "ai")).article.featuredAsset?.origin).toBe("COMMONS");
+    const { generatePhoto } = await import("@/server/integrations/gemini");
+    await db.workspace.update({ where: { id: ws.id }, data: { monthlyAiBudgetUsd: 0 } });
+    photoState.calls.length = 0;
+    await expect(generatePhoto({ workspaceId: ws.id, siteId: "x" }, "una maceta")).rejects.toThrow(/Presupuesto/);
+    expect(photoState.calls).toEqual([]);
+  });
+  it("el editor elige, genera y no puede descargar de otros servidores", async () => {
+    const { ws } = await login();
+    const s = await readySite(ws.id);
+    const ref = { siteId: s.id, articleId: (await db.article.findFirstOrThrow({ where: { siteId: s.id } })).id };
+    const { connect } = await import("@/actions/workspace");
+    expect(await connect({ provider: "PEXELS", apiKey: "otra-clave-cualquiera-1234" })).toMatchObject({ ok: false, error: "Pexels no acepta la clave." });
+    expect(await connect({ provider: "GEMINI", apiKey: "otra-clave-cualquiera-1234" })).toMatchObject({ ok: false, error: "Gemini no acepta la clave." });
+    expect(await contentActions.addContentImage({ siteId: s.id, choice: { source: "ai", prompt: "una maceta" } })).toMatchObject({ ok: false });
+    expect(await connect({ provider: "PEXELS", apiKey: PEXELS })).toMatchObject({ ok: true });
+    expect(await connect({ provider: "GEMINI", apiKey: GEMINI })).toMatchObject({ ok: true });
+    const r = await contentActions.findImages({ siteId: s.id, provider: "pexels", query: "riego" });
+    if (!r.ok) throw new Error(r.error);
+    const { thumb: _, ...hit } = r.data[0]!;
+    expect(await contentActions.setFeaturedImage({ ...ref, choice: { source: "free", ...hit } })).toMatchObject({ ok: true, data: { alt: "riego 1" } });
+    for (const bad of [{ url: "http://169.254.169.254/x" }, { url: "https://evil.example/x.jpg" }, { url: "https://images.pexels.com:8443/x.jpg" }, { pageUrl: "https://evil.example/" }])
+      expect(await contentActions.setFeaturedImage({ ...ref, choice: { source: "free", ...hit, ...bad } })).toMatchObject({ ok: false, error: "Origen de imagen no permitido." });
+    expect(await contentActions.addContentImage({ siteId: s.id, choice: { source: "ai", prompt: "una maceta" } })).toMatchObject({ ok: true, data: { src: expect.stringMatching(/^\/media\//), alt: "una maceta" } });
+    expect(await contentActions.setFeaturedImage({ ...ref, choice: null })).toMatchObject({ ok: true });
   });
 });

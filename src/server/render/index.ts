@@ -44,15 +44,25 @@ class Renderer {
     return html
       // Los enlaces a artículos aún sin publicar se muestran como texto y se activan solos al publicarlos.
       .replace(/<a\b[^>]*href="(\/(?!\/)[^"#?]*)[^"]*"[^>]*>([\s\S]*?)<\/a>/g, (m, path: string, text: string) => (this.live.has(path) ? m : text))
+      .replace(/<p>\s*(<img\b[^>]*>)\s*<\/p>/g, "$1")
       .replace(/<img\b([^>]*?)\bsrc="\/media\/([\w-]+)-(\d+)\.webp"([^>]*)>/g, (_m, a: string, id: string, _w, b: string) => {
         const img = this.s.images.get(id);
         const alt = /alt="([^"]*)"/.exec(a + b)?.[1] ?? "";
-        return img ? this.img(img, "(max-width:760px) 100vw, 720px", false, alt) : "";
+        if (!img) return "";
+        const tag = this.img(img, "(max-width:760px) 100vw, 720px", false, alt), credit = this.credit(img);
+        return credit ? `<figure>${tag}${credit}</figure>` : tag;
       })
       .replace(/<img(?![^>]*\bloading=)/g, '<img loading="lazy" decoding="async"')
       .replace(/href="\/(?!\/)/g, `href="${this.base}/`)
       .replace(/<table>/g, '<div class="tb"><table>')
       .replace(/<\/table>/g, "</table></div>");
+  }
+
+  private credit(i: ImageData | null): string {
+    const { ui } = this;
+    if (i?.ai) return `<figcaption>${esc(ui.aiImage)}</figcaption>`;
+    if (!i?.attribution) return "";
+    return `<figcaption>${esc(ui.image)}: ${i.sourceUrl ? `<a href="${esc(i.sourceUrl)}" rel="noopener nofollow">${esc(i.attribution)}</a>` : esc(i.attribution)}${i.license ? ` (${esc(i.license)})` : ""}</figcaption>`;
   }
 
   /** `alt` ya viene escapado. */
@@ -171,7 +181,7 @@ ${cats.length ? `<section aria-labelledby="cat"><div class="st"><h2 id="cat">${e
     const cat = s.categories.find((c) => c.slug === a.categorySlug);
     const rel = this.related(a);
     const updated = +a.updatedAt - +a.publishedAt > 864e5;
-    const credit = a.image?.attribution ? `<figcaption>${esc(ui.image)}: ${a.image.sourceUrl ? `<a href="${esc(a.image.sourceUrl)}" rel="noopener nofollow">${esc(a.image.attribution)}</a>` : esc(a.image.attribution)}${a.image.license ? ` (${esc(a.image.license)})` : ""}</figcaption>` : "";
+    const credit = this.credit(a.image);
     const ld: object[] = [{
       "@type": "Article", headline: a.title.slice(0, 110), description: a.metaDescription || a.excerpt, inLanguage: s.language, mainEntityOfPage: this.abs(path),
       datePublished: a.publishedAt.toISOString(), dateModified: a.updatedAt.toISOString(), wordCount: words, publisher: { "@id": `${o.origin}/#org` },

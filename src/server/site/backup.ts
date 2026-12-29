@@ -19,7 +19,7 @@ const html = z.string().max(500_000).transform((h) => cleanHtml(h));
 const backupSchema = z.object({
   format: z.literal("awf-backup-1"),
   site: z.object({
-    name: z.string().max(120), niche: z.string(), language: z.string().max(5), country: z.string().max(5), audience: z.string(), siteType: z.string(), visualStyle: z.string(), monetizationGoal: z.string(), tagline: z.string(), description: z.string(),
+    name: z.string().max(120), niche: z.string(), language: z.string().max(5), country: z.string().max(5), audience: z.string(), siteType: z.string(), visualStyle: z.string(), imageMode: z.enum(["free", "ai", "illustration"]).default("free"), monetizationGoal: z.string(), tagline: z.string(), description: z.string(),
     theme: themeSchema, brand: brandSchema, nav: navSchema, footer: footerSchema, legal: legalSchema, seo: seoSchema,
     publisherId: z.string().regex(/^(?:ca-)?pub-\d{16}$/).nullable(), adsEnabled: z.boolean(), autoAds: z.boolean(), consentMode: z.enum(["GOOGLE_CMP", "BUILTIN"]), adsTxtExtra: z.string(), gaMeasurementId: z.string().nullable(), ga4PropertyId: z.string().nullable(), gscProperty: z.string().nullable(),
   }),
