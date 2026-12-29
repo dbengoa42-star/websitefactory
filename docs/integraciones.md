@@ -6,7 +6,7 @@ Todo se conecta desde **Integraciones**, en el panel, con una cuenta de propieta
 
 1. Entra en [platform.claude.com](https://platform.claude.com), añade saldo y crea una clave de API.
 2. Pégala en Integraciones, Claude. El panel la comprueba antes de guardarla.
-3. Elige el modelo y, en Ajustes, el presupuesto mensual y los artículos diarios.
+3. En Ajustes, elige el modelo, el tope mensual de gasto y los artículos diarios.
 
 También puedes poner `ANTHROPIC_API_KEY` en el servidor para todos los espacios de trabajo.
 
