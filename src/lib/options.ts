@@ -22,13 +22,8 @@ export const COUNTRIES: Record<string, { label: string; dfs: string }> = {
   IT: { label: "Italia", dfs: "Italy" },
 };
 
-export const SITE_TYPES = {
-  blog: "Blog temático",
-  guias: "Guías y tutoriales",
-  comparativas: "Comparativas y análisis",
-  revista: "Revista digital",
-  local: "Información local",
-} as const;
+export { SITE_TYPES } from "./site-types";
+export const PAGE_STATUS: Record<string, string> = { READY: "Lista", PENDING: "Escribiendo", REVIEW: "Por revisar", ERROR: "No se ha podido escribir" };
 
 export const VISUAL_STYLES = {
   editorial: "Editorial",

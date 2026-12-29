@@ -152,6 +152,12 @@ model Site {
   /// free | ai | illustration
   imageMode        String        @default("free")
   monetizationGoal String        @default("")
+  /// Publica artículos: blog, categorías y calendario.
+  useArticles      Boolean       @default(true)
+  /// Prepara la web para AdSense.
+  useAds           Boolean       @default(true)
+  /// Teléfono, dirección, horario... Los escribe el usuario, nunca la IA.
+  business         Json          @default("{}")
   tagline          String        @default("")
   description      String        @default("")
   status           SiteStatus    @default(BUILDING)
@@ -236,6 +242,15 @@ model Page {
   title           String
   slug            String
   contentHtml     String   @default("")
+  /// Secciones de la página (src/lib/sections.ts). Se muestran antes del texto.
+  sections        Json     @default("[]")
+  /// page | calculator | table | directory
+  kind            String   @default("page")
+  brief           String   @default("")
+  /// READY | PENDING | REVIEW | ERROR. Solo se publica con todas en READY.
+  status          String   @default("READY")
+  error           String   @default("")
+  position        Int      @default(0)
   metaTitle       String   @default("")
   metaDescription String   @default("")
   updatedAt       DateTime @updatedAt
