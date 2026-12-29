@@ -1,0 +1,666 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Cuentas y acceso
+
+enum Role {
+  OWNER
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+model User {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime     @default(now())
+  sessions     Session[]
+  memberships  Membership[]
+}
+
+model Session {
+  id          String   @id @default(cuid())
+  tokenHash   String   @unique
+  userId      String
+  workspaceId String
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Workspace {
+  id                 String        @id @default(cuid())
+  name               String
+  /// Tope mensual de gasto de IA en USD. Las llamadas se bloquean al alcanzarlo.
+  monthlyAiBudgetUsd Decimal       @default(50) @db.Decimal(10, 2)
+  dailyArticleLimit  Int           @default(20)
+  aiModel            String        @default("claude-opus-5-6")
+  createdAt          DateTime      @default(now())
+  memberships        Membership[]
+  invites            Invite[]
+  integrations       Integration[]
+  sites              Site[]
+  aiUsage            AiUsage[]
+  research           Research[]
+}
+
+model Membership {
+  id          String    @id @default(cuid())
+  role        Role
+  userId      String
+  workspaceId String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workspaceId])
+}
+
+model Invite {
+  id          String    @id @default(cuid())
+  tokenHash   String    @unique
+  email       String
+  role        Role
+  workspaceId String
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+// ───────────────────────────── Integraciones
+
+enum IntegrationProvider {
+  ANTHROPIC
+  GOOGLE
+  VERCEL
+  DATAFORSEO
+}
+
+enum IntegrationStatus {
+  CONNECTED
+  ERROR
+}
+
+model Integration {
+  id          String              @id @default(cuid())
+  workspaceId String
+  provider    IntegrationProvider
+  /// JSON con credenciales cifrado con AES-256-GCM. Nunca se envía al navegador.
+  secret      String
+  /// Datos no sensibles para mostrar (últimos dígitos, equipo, cuenta…).
+  meta        Json                @default("{}")
+  status      IntegrationStatus   @default(CONNECTED)
+  lastError   String?
+  updatedAt   DateTime            @updatedAt
+  workspace   Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, provider])
+}
+
+// ───────────────────────────── Webs
+
+enum SiteStatus {
+  BUILDING
+  PUBLISHED
+  UNPUBLISHED
+}
+
+enum PublishTarget {
+  PLATFORM
+  VERCEL
+}
+
+enum AdsenseStatus {
+  NOT_REQUESTED
+  REQUIRES_REVIEW
+  GETTING_READY
+  READY
+  NEEDS_ATTENTION
+}
+
+enum ConsentMode {
+  /// Mensaje de Google (Privacidad y mensajes), CMP certificada por Google.
+  GOOGLE_CMP
+  /// Banner propio con Consent Mode v2. No está certificado por Google.
+  BUILTIN
+}
+
+model Site {
+  id               String        @id @default(cuid())
+  workspaceId      String
+  slug             String        @unique
+  name             String
+  niche            String
+  language         String        @default("es")
+  country          String        @default("ES")
+  audience         String        @default("")
+  siteType         String        @default("blog")
+  visualStyle      String        @default("editorial")
+  monetizationGoal String        @default("")
+  tagline          String        @default("")
+  description      String        @default("")
+  status           SiteStatus    @default(BUILDING)
+  target           PublishTarget @default(PLATFORM)
+
+  theme  Json @default("{}")
+  brand  Json @default("{}")
+  nav    Json @default("[]")
+  footer Json @default("{}")
+  legal  Json @default("{}")
+  seo    Json @default("{}")
+
+  legalReviewedAt DateTime?
+
+  // Monetización
+  publisherId     String?
+  adsEnabled      Boolean       @default(false)
+  autoAds         Boolean       @default(false)
+  adsenseStatus   AdsenseStatus @default(NOT_REQUESTED)
+  adsenseSyncedAt DateTime?
+  consentMode     ConsentMode   @default(GOOGLE_CMP)
+  /// Líneas adicionales de ads.txt (otras redes).
+  adsTxtExtra     String        @default("")
+
+  // Mediciones
+  gaMeasurementId String?
+  ga4PropertyId   String?
+  gscProperty     String?
+
+  vercelProjectId String?
+  liveReleaseId   String?
+  publishedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  workspace  Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  categories Category[]
+  pages      Page[]
+  articles   Article[]
+  clusters   Cluster[]
+  keywords   Keyword[]
+  assets     Asset[]
+  adSlots    AdSlot[]
+  redirects  Redirect[]
+  domains    Domain[]
+  releases   Release[]
+  workflows  WorkflowRun[]
+  metrics    DailyMetric[]
+  backups    Backup[]
+  messages   ContactMessage[]
+
+  @@index([workspaceId])
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  siteId      String
+  name        String
+  slug        String
+  description String    @default("")
+  position    Int       @default(0)
+  site        Site      @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  articles    Article[]
+
+  @@unique([siteId, slug])
+}
+
+enum PageType {
+  HOME
+  ABOUT
+  CONTACT
+  PRIVACY
+  COOKIES
+  LEGAL
+  CUSTOM
+}
+
+model Page {
+  id              String   @id @default(cuid())
+  siteId          String
+  type            PageType
+  title           String
+  slug            String
+  contentHtml     String   @default("")
+  metaTitle       String   @default("")
+  metaDescription String   @default("")
+  updatedAt       DateTime @updatedAt
+  site            Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@unique([siteId, slug])
+}
+
+// ───────────────────────────── Investigación
+
+model Research {
+  id          String   @id @default(cuid())
+  workspaceId String
+  siteId      String?
+  niche       String
+  language    String
+  country     String
+  status      TaskStatus @default(PENDING)
+  error       String?
+  /// Informe validado con zod (ver src/server/ai/schemas.ts).
+  report      Json?
+  /// Fuentes web reales devueltas por la búsqueda.
+  sources     Json     @default("[]")
+  createdAt   DateTime @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+}
+
+model Cluster {
+  id       String    @id @default(cuid())
+  siteId   String
+  name     String
+  site     Site      @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  keywords Keyword[]
+
+  @@unique([siteId, name])
+}
+
+enum SearchIntent {
+  INFORMATIONAL
+  COMMERCIAL
+  TRANSACTIONAL
+  NAVIGATIONAL
+}
+
+enum KeywordSource {
+  AI_IDEA
+  DATAFORSEO
+  CSV
+  MANUAL
+}
+
+model Keyword {
+  id          String        @id @default(cuid())
+  siteId      String
+  clusterId   String?
+  phrase      String
+  intent      SearchIntent  @default(INFORMATIONAL)
+  source      KeywordSource
+  /// Métricas: solo se rellenan desde una fuente real. null = pendiente.
+  volume      Int?
+  cpc         Decimal?      @db.Decimal(10, 2)
+  /// 0–1
+  competition Float?
+  /// 0–100
+  difficulty  Int?
+  metricsSource KeywordSource?
+  metricsAt   DateTime?
+  /// Valoración cualitativa de la IA (1–5). Es una estimación, no un dato.
+  aiPotential Int?
+  createdAt   DateTime      @default(now())
+  site        Site          @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  cluster     Cluster?      @relation(fields: [clusterId], references: [id], onDelete: SetNull)
+
+  @@unique([siteId, phrase])
+}
+
+// ───────────────────────────── Contenido
+
+enum ArticleStatus {
+  IDEA
+  GENERATING
+  IN_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  SCHEDULED
+  PUBLISHED
+  ARCHIVED
+}
+
+model Article {
+  id                String        @id @default(cuid())
+  siteId            String
+  categoryId        String?
+  title             String
+  slug              String
+  brief             String        @default("")
+  primaryKeyword    String        @default("")
+  secondaryKeywords String[]      @default([])
+  intent            SearchIntent  @default(INFORMATIONAL)
+  metaTitle         String        @default("")
+  metaDescription   String        @default("")
+  excerpt           String        @default("")
+  contentHtml       String        @default("")
+  /// [{question, answer}]
+  faq               Json          @default("[]")
+  /// [{title, url}] fuentes consultadas, visibles al final del artículo
+  sources           Json          @default("[]")
+  /// Comprobaciones de la revisión asistida
+  reviewNotes       Json          @default("[]")
+  /// Actualización propuesta por la IA para un artículo publicado, pendiente de aceptar.
+  pendingDraft      Json?
+  featuredAssetId   String?
+  featuredAlt       String        @default("")
+  authorName        String        @default("")
+  status            ArticleStatus @default(IDEA)
+  /// Fecha prevista en el calendario editorial
+  plannedFor        DateTime?
+  /// Fecha de publicación (programada o efectiva)
+  publishedAt       DateTime?
+  contentUpdatedAt  DateTime?
+  approvedById      String?
+  approvedAt        DateTime?
+  aiGenerated       Boolean       @default(false)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  site              Site          @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  category          Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  featuredAsset     Asset?        @relation(fields: [featuredAssetId], references: [id], onDelete: SetNull)
+  revisions         ArticleRevision[]
+
+  @@unique([siteId, slug])
+  @@index([siteId, status])
+  @@index([status, publishedAt])
+}
+
+model ArticleRevision {
+  id          String   @id @default(cuid())
+  articleId   String
+  title       String
+  contentHtml String
+  faq         Json     @default("[]")
+  sources     Json     @default("[]")
+  reason      String
+  createdAt   DateTime @default(now())
+  article     Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@index([articleId, createdAt])
+}
+
+model Asset {
+  id          String    @id @default(cuid())
+  siteId      String
+  /// Variantes webp: [{width, height, bytes, url?}]
+  variants    Json
+  alt         String    @default("")
+  /// UPLOAD | COMMONS | GENERATED
+  origin      String
+  license     String?
+  attribution String?
+  sourceUrl   String?
+  createdAt   DateTime  @default(now())
+  site        Site      @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  articles    Article[]
+  blobs       AssetBlob[]
+}
+
+/// Contenido binario cuando no hay Vercel Blob configurado.
+model AssetBlob {
+  assetId String
+  width   Int
+  data    Bytes
+  asset   Asset  @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@id([assetId, width])
+}
+
+// ───────────────────────────── Monetización
+
+enum AdPlacement {
+  BELOW_TITLE
+  IN_CONTENT
+  BETWEEN_SECTIONS
+  SIDEBAR
+  END
+}
+
+enum AdDevice {
+  ALL
+  MOBILE
+  DESKTOP
+}
+
+model AdSlot {
+  id        String      @id @default(cuid())
+  siteId    String
+  placement AdPlacement
+  /// ID del bloque creado en AdSense (data-ad-slot)
+  slotId    String      @default("")
+  enabled   Boolean     @default(false)
+  device    AdDevice    @default(ALL)
+  site      Site        @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@unique([siteId, placement])
+}
+
+// ───────────────────────────── Publicación
+
+model Redirect {
+  id        String   @id @default(cuid())
+  siteId    String
+  fromPath  String
+  toPath    String
+  createdAt DateTime @default(now())
+  site      Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@unique([siteId, fromPath])
+}
+
+enum DomainStatus {
+  PENDING_DNS
+  VERIFIED
+  ERROR
+}
+
+model Domain {
+  id         String       @id @default(cuid())
+  siteId     String
+  host       String       @unique
+  isPrimary  Boolean      @default(false)
+  status     DomainStatus @default(PENDING_DNS)
+  /// Registros DNS que debe crear el usuario: [{type, name, value}]
+  dnsRecords Json         @default("[]")
+  token      String       @default(cuid())
+  lastError  String?
+  checkedAt  DateTime?
+  createdAt  DateTime     @default(now())
+  site       Site         @relation(fields: [siteId], references: [id], onDelete: Cascade)
+}
+
+enum ReleaseStatus {
+  BUILDING
+  LIVE
+  SUPERSEDED
+  FAILED
+}
+
+model Release {
+  id           String        @id @default(cuid())
+  siteId       String
+  number       Int
+  status       ReleaseStatus @default(BUILDING)
+  target       PublishTarget
+  reason       String        @default("")
+  fileCount    Int           @default(0)
+  articleCount Int           @default(0)
+  url          String?
+  deploymentId String?
+  error        String?
+  createdAt    DateTime      @default(now())
+  site         Site          @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  files        ReleaseFile[]
+
+  @@unique([siteId, number])
+}
+
+model ReleaseFile {
+  releaseId   String
+  path        String
+  contentType String
+  status      Int     @default(200)
+  location    String?
+  body        String
+  release     Release @relation(fields: [releaseId], references: [id], onDelete: Cascade)
+
+  @@id([releaseId, path])
+}
+
+model Backup {
+  id        String   @id @default(cuid())
+  siteId    String
+  kind      String   @default("manual")
+  sizeBytes Int
+  /// JSON comprimido con gzip
+  data      Bytes
+  createdAt DateTime @default(now())
+  site      Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@index([siteId, createdAt])
+}
+
+model ContactMessage {
+  id        String    @id @default(cuid())
+  siteId    String
+  name      String
+  email     String
+  message   String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  site      Site      @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@index([siteId, createdAt])
+}
+
+// ───────────────────────────── Automatización
+
+enum TaskStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  ERROR
+  NEEDS_REVIEW
+}
+
+model WorkflowRun {
+  id           String         @id @default(cuid())
+  siteId       String
+  status       TaskStatus     @default(PENDING)
+  paused       Boolean        @default(false)
+  articleCount Int            @default(5)
+  /// Resultados intermedios que comparten los pasos.
+  data         Json           @default("{}")
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  site         Site           @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  steps        WorkflowStep[]
+
+  @@index([siteId, createdAt])
+}
+
+model WorkflowStep {
+  id         String     @id @default(cuid())
+  runId      String
+  key        String
+  position   Int
+  status     TaskStatus @default(PENDING)
+  message    String     @default("")
+  startedAt  DateTime?
+  finishedAt DateTime?
+  run        WorkflowRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, key])
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+  CANCELLED
+}
+
+model Job {
+  id          String    @id @default(cuid())
+  workspaceId String?
+  siteId      String?
+  type        String
+  payload     Json      @default("{}")
+  status      JobStatus @default(QUEUED)
+  /// Única mientras el trabajo está vivo: evita duplicados. Se vacía al terminar.
+  dedupeKey   String?   @unique
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(3)
+  runAt       DateTime  @default(now())
+  lockedAt    DateTime?
+  lastError   String?
+  createdAt   DateTime  @default(now())
+  finishedAt  DateTime?
+
+  @@index([status, runAt])
+  @@index([siteId])
+}
+
+// ───────────────────────────── Medición, costes y auditoría
+
+enum MetricSource {
+  SEARCH_CONSOLE
+  ANALYTICS
+  ADSENSE
+}
+
+model DailyMetric {
+  siteId      String
+  date        DateTime     @db.Date
+  source      MetricSource
+  /// SC: clics · GA4: sesiones orgánicas · AdSense: clics en anuncios
+  clicks      Int          @default(0)
+  impressions Int          @default(0)
+  pageViews   Int          @default(0)
+  earnings    Decimal?     @db.Decimal(12, 4)
+  currency    String?
+  site        Site         @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@id([siteId, date, source])
+}
+
+model AiUsage {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  siteId       String?
+  task         String
+  model        String
+  inputTokens  Int
+  outputTokens Int
+  cacheReadTokens  Int   @default(0)
+  cacheWriteTokens Int   @default(0)
+  webSearches  Int       @default(0)
+  costUsd      Decimal   @db.Decimal(12, 6)
+  createdAt    DateTime  @default(now())
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  workspaceId String?
+  userId      String?
+  siteId      String?
+  level       String   @default("info")
+  action      String
+  detail      Json     @default("{}")
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+}
+
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+}

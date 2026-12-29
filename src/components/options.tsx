@@ -1,0 +1,1 @@
+export const Options = ({ of }: { of: Record<string, string | { label: string }> }) => <>{Object.entries(of).map(([k, v]) => <option key={k} value={k}>{typeof v === "string" ? v : v.label}</option>)}</>;
