@@ -30,7 +30,7 @@ export function CalendarGrid({ siteId, month, items, canEdit }: { siteId: string
     <>
       <div aria-hidden className="hidden grid-cols-7 pb-2 text-[13px] text-muted-foreground md:grid">{["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d) => <span key={d} className="px-2">{d}</span>)}</div>
       <ol className="grid gap-px overflow-hidden rounded-md border bg-border md:grid-cols-7">
-        {Array.from({ length: offset }, (_, i) => <li key={`e${i}`} aria-hidden className="hidden bg-muted/60 md:block" />)}
+        {Array.from({ length: offset }, (_, i) => <li key={`e${i}`} aria-hidden className="hidden bg-muted md:block" />)}
         {Array.from({ length: days }, (_, i) => {
           const d = `${month}-${String(i + 1).padStart(2, "0")}`;
           const its = list.filter((x) => day(x.date) === d);

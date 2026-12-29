@@ -130,7 +130,7 @@ const steps: Record<StepKey, StepFn> = {
 
   publish: async ({ site, data }) => {
     await db.article.updateMany({ where: { id: { in: data.articleIds ?? [] }, status: "APPROVED" }, data: { status: "PUBLISHED", publishedAt: new Date() } });
-    return done(`En línea en ${await publishSite(site.id, "Workflow")}`);
+    return done(`En línea en ${await publishSite(site.id, "Proceso de creación")}`);
   },
 };
 

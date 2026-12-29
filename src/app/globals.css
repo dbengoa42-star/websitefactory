@@ -32,10 +32,12 @@
   body { @apply bg-background text-foreground font-sans antialiased; font-size: 14px; line-height: 1.5; }
   h1, h2, h3 { text-wrap: balance; letter-spacing: -0.011em; }
   button:not(:disabled), [role="button"], label[for], select, summary { cursor: pointer; }
+  .grid > * { min-width: 0; }
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 }
 .tabular { font-variant-numeric: tabular-nums; }
 .prose-editor { min-height: 420px; outline: none; font-size: 16px; line-height: 1.7; }
+.prose-editor > :first-child { margin-top: 0 !important; }
 .prose-editor h2 { font-size: 1.45rem; font-weight: 650; margin: 1.6em 0 .5em; }
 .prose-editor h3 { font-size: 1.15rem; font-weight: 650; margin: 1.3em 0 .4em; }
 .prose-editor p, .prose-editor ul, .prose-editor ol, .prose-editor table, .prose-editor blockquote { margin: 0 0 1em; }

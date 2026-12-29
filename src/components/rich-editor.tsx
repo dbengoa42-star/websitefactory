@@ -27,7 +27,6 @@ export function RichEditor({ siteId, value, onChange, preview, disabled }: { sit
   const toggle = () => {
     if (source === null) return setSource(value);
     editor?.commands.setContent(show(source, preview), { emitUpdate: false });
-    onChange(source);
     setSource(null);
   };
   return (

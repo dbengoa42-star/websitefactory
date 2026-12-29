@@ -45,11 +45,13 @@ export class AnthropicProvider implements AIProvider {
   }
 
   async object<S extends z.ZodType>({ system, prompt, schema, effort = "medium", meta }: Parameters<AIProvider["object"]>[0] & { schema: S }): Promise<z.output<S>> {
+    // Sin `parse`: el SDK lanzaría un error antes de poder registrar el consumo y repetir.
+    const { type, schema: json_schema } = betaZodOutputFormat(schema);
     for (let attempt = 0; attempt < 2; attempt++) {
       const msg = await this.send(meta, {
         system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
         messages: [{ role: "user", content: prompt }],
-        output_config: { effort, format: betaZodOutputFormat(schema) },
+        output_config: { effort, format: { type, schema: json_schema } },
       });
       if (msg.stop_reason !== "end_turn") continue; // schema_enforcement_failed: repetir puede resolverlo
       const text = msg.content.findLast((b) => b.type === "text")?.text ?? "";

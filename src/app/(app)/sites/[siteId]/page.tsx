@@ -44,7 +44,7 @@ export default async function Page({ params }: SiteParams) {
         <Stat label="SEO Score de la web" value={<ScoreBadge score={health.score.score} />} note="Ver qué mejorar" href={`/sites/${site.id}/seo`} />
       </StatGrid>
       <Card>
-        <CardHeader title="Proceso de creación" description={run ? undefined : "Investigación, estructura, diseño, páginas, calendario y primeros artículos. Se detiene cuando necesita tu revisión."}>
+        <CardHeader title="Proceso de creación" description={run ? undefined : "Investigación, estructura, diseño, páginas, calendario y primeros artículos. Se detiene cuando necesita tu revisión y publica la web al terminar."}>
           {run && (run.paused ? <Badge>En pausa</Badge> : <StatusBadge status={run.status} labels={TASK_STATUS} />)}
           {run && canEdit && <WorkflowControls runId={run.id} status={run.status} paused={run.paused} />}
         </CardHeader>

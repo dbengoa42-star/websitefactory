@@ -59,7 +59,7 @@ export function NewSiteForm({ ai, initial }: { ai: boolean; initial: { niche: st
       </Card>
       <Card>
         <CardBody className="grid gap-5">
-          <Switch label="Poner en marcha la creación automática" hint={ai ? "La IA investiga, define la estructura, diseña, escribe las páginas, prepara el calendario y redacta los primeros borradores. Se detiene para que revises los artículos y los textos legales." : "Necesita una clave de Claude en Integraciones."} checked={auto} onCheckedChange={setAuto} disabled={!ai} />
+          <Switch label="Poner en marcha la creación automática" hint={ai ? "La IA investiga, define la estructura, diseña, escribe las páginas, prepara el calendario y redacta los primeros borradores. Se detiene para que revises los artículos y los textos legales y, cuando los apruebas, publica la web." : "Necesita una clave de Claude en Integraciones."} checked={auto} onCheckedChange={setAuto} disabled={!ai} />
           {auto && <Field label="Artículos para empezar" className="max-w-52" hint="Cada uno consume saldo de tu cuenta de Claude.">{(p) => <Input {...p} name="articleCount" type="number" min={1} max={30} defaultValue={5} />}</Field>}
         </CardBody>
       </Card>
